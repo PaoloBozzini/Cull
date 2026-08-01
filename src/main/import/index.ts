@@ -17,3 +17,4 @@ export async function scanSource(sourceDir: string, tool?: TagReader): Promise<I
 }
 
 export { endExifTool } from './exif'
+export { executeImport, type ProgressListener } from './execute'

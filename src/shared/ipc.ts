@@ -1,4 +1,4 @@
-import type { ImportPlan } from './import'
+import type { ImportPlan, ImportProgress, ImportRequest, ImportSummary } from './import'
 
 /**
  * The whole IPC surface lives here so main, preload and renderer share one
@@ -8,7 +8,10 @@ import type { ImportPlan } from './import'
 export const IpcChannel = {
   AppInfo: 'app:info',
   PickFolder: 'dialog:pickFolder',
-  ScanSource: 'import:scan'
+  ScanSource: 'import:scan',
+  RunImport: 'import:run',
+  /** Main -> renderer, one message per file. */
+  ImportProgress: 'import:progress'
 } as const
 
 export interface AppInfo {
@@ -31,4 +34,8 @@ export interface CullApi {
   /** Returns the chosen absolute path, or null if the user cancelled. */
   pickFolder: (purpose: FolderPurpose) => Promise<string | null>
   scanSource: (sourceDir: string) => Promise<ImportPlan>
+  /** Resolves to null when a move was not confirmed. */
+  runImport: (request: ImportRequest) => Promise<ImportSummary | null>
+  /** Returns an unsubscribe function. */
+  onImportProgress: (listener: (progress: ImportProgress) => void) => () => void
 }

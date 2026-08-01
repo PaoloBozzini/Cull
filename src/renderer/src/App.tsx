@@ -1,31 +1,45 @@
-import { useState } from 'react'
-import type { ImportPlan } from '@shared/import'
+import { useEffect, useState } from 'react'
+import type { ImportMode, ImportProgress, ImportSummary } from '@shared/import'
 
 /**
- * A working stub for the import scan. The real shell — libraries tree, grid,
- * loupe — lands in later issues; this exists so the scan is reachable.
+ * A working stub for import. The real shell — libraries tree, grid, loupe —
+ * lands in later issues; this exists so the pipeline is reachable end to end.
  */
 export function App(): React.JSX.Element {
   const [source, setSource] = useState<string | null>(null)
-  const [plan, setPlan] = useState<ImportPlan | null>(null)
-  const [scanning, setScanning] = useState(false)
+  const [library, setLibrary] = useState<string | null>(null)
+  const [mode, setMode] = useState<ImportMode>('copy')
+  const [progress, setProgress] = useState<ImportProgress | null>(null)
+  const [summary, setSummary] = useState<ImportSummary | null>(null)
+  const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function chooseAndScan(): Promise<void> {
-    setError(null)
+  useEffect(() => window.cull.onImportProgress(setProgress), [])
 
-    const chosen = await window.cull.pickFolder('source')
+  async function choose(purpose: 'source' | 'library'): Promise<void> {
+    const chosen = await window.cull.pickFolder(purpose)
     if (!chosen) return
+    if (purpose === 'source') setSource(chosen)
+    else setLibrary(chosen)
+    setSummary(null)
+  }
 
-    setSource(chosen)
-    setPlan(null)
-    setScanning(true)
+  async function runImport(): Promise<void> {
+    if (!source || !library) return
+
+    setError(null)
+    setSummary(null)
+    setProgress(null)
+    setRunning(true)
     try {
-      setPlan(await window.cull.scanSource(chosen))
+      const result = await window.cull.runImport({ sourceDir: source, libraryRoot: library, mode })
+      // null means a move was not confirmed.
+      if (result) setSummary(result)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
     } finally {
-      setScanning(false)
+      setRunning(false)
+      setProgress(null)
     }
   }
 
@@ -33,26 +47,77 @@ export function App(): React.JSX.Element {
     <main className="shell">
       <h1>Cull</h1>
 
-      <button type="button" onClick={() => void chooseAndScan()} disabled={scanning}>
-        {scanning ? 'Scanning…' : 'Choose a card to scan'}
+      <div className="row">
+        <button type="button" onClick={() => void choose('source')} disabled={running}>
+          Choose card
+        </button>
+        <span className="path">{source ?? 'no card chosen'}</span>
+      </div>
+
+      <div className="row">
+        <button type="button" onClick={() => void choose('library')} disabled={running}>
+          Choose library
+        </button>
+        <span className="path">{library ?? 'no library chosen'}</span>
+      </div>
+
+      <div className="row">
+        <label>
+          <input
+            type="radio"
+            name="mode"
+            checked={mode === 'copy'}
+            onChange={() => setMode('copy')}
+            disabled={running}
+          />
+          Copy
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="mode"
+            checked={mode === 'move'}
+            onChange={() => setMode('move')}
+            disabled={running}
+          />
+          Move (asks first)
+        </label>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => void runImport()}
+        disabled={!source || !library || running}
+      >
+        {running ? 'Importing…' : 'Import'}
       </button>
 
-      {source && <p className="path">{source}</p>}
+      {progress && progress.total > 0 && (
+        <p className="path">
+          {progress.done} / {progress.total} {progress.fileName}
+        </p>
+      )}
+
       {error && <p className="error">{error}</p>}
 
-      {plan && (
+      {summary && (
         <section className="plan">
           <p>
-            {plan.counts.jpg} JPG · {plan.counts.raw} RAW · {plan.counts.unknownDate} without a date
+            {summary.imported} imported · {summary.skipped} already there ·{' '}
+            {summary.failures.length} failed
           </p>
           <ul>
-            {plan.days.map((day) => (
+            {summary.days.map((day) => (
               <li key={day}>
                 <span>{day}</span>
-                <span>{plan.items.filter((item) => item.day === day).length}</span>
               </li>
             ))}
           </ul>
+          {summary.failures.map((failure) => (
+            <p className="error" key={failure.fileName}>
+              {failure.fileName}: {failure.reason}
+            </p>
+          ))}
         </section>
       )}
     </main>
