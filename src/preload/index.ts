@@ -9,6 +9,11 @@ const api: CullApi = {
   scanSource: (sourceDir) => ipcRenderer.invoke(IpcChannel.ScanSource, sourceDir),
   runImport: (request) => ipcRenderer.invoke(IpcChannel.RunImport, request),
 
+  openLibrary: (root) => ipcRenderer.invoke(IpcChannel.OpenLibrary, root),
+  closeLibrary: () => ipcRenderer.invoke(IpcChannel.CloseLibrary),
+  listDays: () => ipcRenderer.invoke(IpcChannel.ListDays),
+  listPhotos: (day, filter) => ipcRenderer.invoke(IpcChannel.ListPhotos, day, filter),
+
   onImportProgress: (listener) => {
     // The renderer gets the payload only, never the Electron event object.
     const handler = (_event: IpcRendererEvent, progress: ImportProgress): void => listener(progress)

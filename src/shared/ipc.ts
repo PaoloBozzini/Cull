@@ -1,4 +1,5 @@
 import type { ImportPlan, ImportProgress, ImportRequest, ImportSummary } from './import'
+import type { DaySummary, PhotoFilter, PhotoWithFlags } from './library'
 
 /**
  * The whole IPC surface lives here so main, preload and renderer share one
@@ -11,7 +12,11 @@ export const IpcChannel = {
   ScanSource: 'import:scan',
   RunImport: 'import:run',
   /** Main -> renderer, one message per file. */
-  ImportProgress: 'import:progress'
+  ImportProgress: 'import:progress',
+  OpenLibrary: 'library:open',
+  CloseLibrary: 'library:close',
+  ListDays: 'library:days',
+  ListPhotos: 'library:photos'
 } as const
 
 export interface AppInfo {
@@ -28,6 +33,12 @@ export interface AppInfo {
 /** Which folder the user is choosing. Only affects the dialog wording. */
 export type FolderPurpose = 'source' | 'library'
 
+export interface LibraryInfo {
+  root: string
+  name: string
+  days: DaySummary[]
+}
+
 /** Shape exposed on `window.cull` by the preload script. */
 export interface CullApi {
   getAppInfo: () => Promise<AppInfo>
@@ -38,4 +49,9 @@ export interface CullApi {
   runImport: (request: ImportRequest) => Promise<ImportSummary | null>
   /** Returns an unsubscribe function. */
   onImportProgress: (listener: (progress: ImportProgress) => void) => () => void
+
+  openLibrary: (root: string) => Promise<LibraryInfo>
+  closeLibrary: () => Promise<void>
+  listDays: () => Promise<DaySummary[]>
+  listPhotos: (day: string, filter?: PhotoFilter) => Promise<PhotoWithFlags[]>
 }
