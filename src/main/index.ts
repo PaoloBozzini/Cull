@@ -12,6 +12,12 @@ import {
   type ProgressListener
 } from './import'
 import { openLibrary } from './library'
+import { registerCullProtocol, registerCullScheme } from './protocol'
+import * as session from './session'
+
+// Must happen before the app is ready, or the scheme is not privileged and
+// the renderer cannot load images over it.
+registerCullScheme()
 
 /**
  * Folders the user picked through a dialog this session. The renderer may only
@@ -121,17 +127,19 @@ async function handleRunImport(
   // Second pass, over the library rather than the card: pair each JPG with its
   // RAW, generate the proxies, and record everything.
   const handle = openLibrary(library)
+  let registration
   try {
-    const registration = await registerDays(handle, transfer.days)
-    return {
-      ...transfer,
-      registered: registration.registered,
-      lowresCreated: registration.lowresCreated,
-      unpaired: registration.unpaired,
-      failures: [...transfer.failures, ...registration.failures]
-    }
+    registration = await registerDays(handle, transfer.days)
   } finally {
     handle.close()
+  }
+
+  return {
+    ...transfer,
+    registered: registration.registered,
+    lowresCreated: registration.lowresCreated,
+    unpaired: registration.unpaired,
+    failures: [...transfer.failures, ...registration.failures]
   }
 }
 
@@ -173,7 +181,17 @@ void app.whenReady().then(() => {
     `[cull] electron ${info.electron} · node ${info.node} · sqlite ${info.sqlite} · libvips ${info.vips}`
   )
 
+  registerCullProtocol(session.libraryRoot)
+
   ipcMain.handle(IpcChannel.AppInfo, () => collectAppInfo())
+  ipcMain.handle(IpcChannel.OpenLibrary, (_event, root: unknown) =>
+    session.open(requireApprovedFolder(root))
+  )
+  ipcMain.handle(IpcChannel.CloseLibrary, () => session.close())
+  ipcMain.handle(IpcChannel.ListDays, () => session.listDays())
+  ipcMain.handle(IpcChannel.ListPhotos, (_event, day: unknown, filter: unknown) =>
+    session.listPhotos(day, filter)
+  )
   ipcMain.handle(IpcChannel.PickFolder, (event, purpose: FolderPurpose) =>
     pickFolder(BrowserWindow.fromWebContents(event.sender), purpose)
   )
@@ -199,5 +217,6 @@ app.on('window-all-closed', () => {
 
 // exiftool runs as a long-lived child process; it outlives the app otherwise.
 app.on('will-quit', () => {
+  session.close()
   void endExifTool()
 })
