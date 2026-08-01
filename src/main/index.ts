@@ -192,6 +192,9 @@ void app.whenReady().then(() => {
   ipcMain.handle(IpcChannel.ListPhotos, (_event, day: unknown, filter: unknown) =>
     session.listPhotos(day, filter)
   )
+  ipcMain.handle(IpcChannel.SetFlags, (_event, photoId: unknown, patch: unknown) =>
+    session.setFlags(photoId, patch)
+  )
   ipcMain.handle(IpcChannel.PickFolder, (event, purpose: FolderPurpose) =>
     pickFolder(BrowserWindow.fromWebContents(event.sender), purpose)
   )

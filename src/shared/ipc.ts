@@ -1,5 +1,5 @@
 import type { ImportPlan, ImportProgress, ImportRequest, ImportSummary } from './import'
-import type { DaySummary, PhotoFilter, PhotoWithFlags } from './library'
+import type { DaySummary, FlagPatch, Flags, PhotoFilter, PhotoWithFlags } from './library'
 
 /**
  * The whole IPC surface lives here so main, preload and renderer share one
@@ -16,7 +16,8 @@ export const IpcChannel = {
   OpenLibrary: 'library:open',
   CloseLibrary: 'library:close',
   ListDays: 'library:days',
-  ListPhotos: 'library:photos'
+  ListPhotos: 'library:photos',
+  SetFlags: 'library:setFlags'
 } as const
 
 export interface AppInfo {
@@ -54,4 +55,5 @@ export interface CullApi {
   closeLibrary: () => Promise<void>
   listDays: () => Promise<DaySummary[]>
   listPhotos: (day: string, filter?: PhotoFilter) => Promise<PhotoWithFlags[]>
+  setFlags: (photoId: number, patch: FlagPatch) => Promise<Flags>
 }

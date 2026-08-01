@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { DaySummary, PhotoWithFlags } from '@shared/library'
+import type { DaySummary, FlagPatch, PhotoWithFlags } from '@shared/library'
 import type { LibraryInfo } from '@shared/ipc'
 
 interface LibraryState {
@@ -7,17 +7,34 @@ interface LibraryState {
   days: DaySummary[]
   selectedDay: string | null
   photos: PhotoWithFlags[]
+  /** Index into `photos`; -1 when the day is empty. */
+  focused: number
   loadingPhotos: boolean
   error: string | null
 
   openLibrary: (root: string) => Promise<void>
   selectDay: (day: string) => Promise<void>
-  /** Re-reads days and the current day's photos, e.g. after an import. */
   refresh: () => Promise<void>
+
+  focus: (index: number) => void
+  moveFocus: (delta: number) => void
+  /** Applies a flag change to the focused photo. */
+  applyFlags: (patch: FlagPatch) => Promise<void>
 }
 
 function message(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
+}
+
+function clamp(index: number, length: number): number {
+  if (length === 0) return -1
+  return Math.max(0, Math.min(length - 1, index))
+}
+
+/** Keeps the sidebar's pick count in step without another round trip. */
+function adjustPicks(days: DaySummary[], day: string, delta: number): DaySummary[] {
+  if (delta === 0) return days
+  return days.map((entry) => (entry.day === day ? { ...entry, picks: entry.picks + delta } : entry))
 }
 
 export const useLibrary = create<LibraryState>((set, get) => ({
@@ -25,6 +42,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   days: [],
   selectedDay: null,
   photos: [],
+  focused: -1,
   loadingPhotos: false,
   error: null,
 
@@ -32,7 +50,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     set({ error: null })
     try {
       const library = await window.cull.openLibrary(root)
-      set({ library, days: library.days, selectedDay: null, photos: [] })
+      set({ library, days: library.days, selectedDay: null, photos: [], focused: -1 })
 
       const first = library.days[0]
       if (first) await get().selectDay(first.day)
@@ -46,7 +64,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     try {
       const photos = await window.cull.listPhotos(day)
       // A slower earlier request must not overwrite a newer selection.
-      if (get().selectedDay === day) set({ photos })
+      if (get().selectedDay === day) set({ photos, focused: photos.length > 0 ? 0 : -1 })
     } catch (cause) {
       set({ error: message(cause) })
     } finally {
@@ -64,6 +82,57 @@ export const useLibrary = create<LibraryState>((set, get) => ({
       if (day) await get().selectDay(day)
     } catch (cause) {
       set({ error: message(cause) })
+    }
+  },
+
+  focus: (index) => set({ focused: clamp(index, get().photos.length) }),
+
+  moveFocus: (delta) => set({ focused: clamp(get().focused + delta, get().photos.length) }),
+
+  applyFlags: async (patch) => {
+    const { photos, focused, selectedDay } = get()
+    const photo = photos[focused]
+    if (!photo || !selectedDay) return
+
+    const before = photo.flags
+    const after = { ...before, ...patch }
+
+    // Optimistic: the badge must land on the keypress, not on the round trip.
+    set({
+      photos: photos.map((entry, index) =>
+        index === focused ? { ...entry, flags: after } : entry
+      ),
+      days: adjustPicks(
+        get().days,
+        selectedDay,
+        (after.pick === 'pick' ? 1 : 0) - (before.pick === 'pick' ? 1 : 0)
+      )
+    })
+
+    try {
+      // Writes are not batched. better-sqlite3 is synchronous and invokes are
+      // handled in order, so each keypress is durable the moment it lands and
+      // a crash cannot lose a queued flag.
+      const stored = await window.cull.setFlags(photo.id, patch)
+
+      set({
+        photos: get().photos.map((entry) =>
+          entry.id === photo.id ? { ...entry, flags: stored } : entry
+        )
+      })
+    } catch (cause) {
+      // Put the optimistic change back the way it was.
+      set({
+        error: message(cause),
+        photos: get().photos.map((entry) =>
+          entry.id === photo.id ? { ...entry, flags: before } : entry
+        ),
+        days: adjustPicks(
+          get().days,
+          selectedDay,
+          (before.pick === 'pick' ? 1 : 0) - (after.pick === 'pick' ? 1 : 0)
+        )
+      })
     }
   }
 }))

@@ -1,0 +1,58 @@
+import type { FlagPatch } from '@shared/library'
+
+export type CullAction = { kind: 'move'; delta: number } | { kind: 'flags'; patch: FlagPatch }
+
+/**
+ * Photo Mechanic / Lightroom muscle memory:
+ *
+ *   arrows / space  navigate
+ *   P               pick
+ *   X               reject
+ *   U or 0          clear the flag
+ *   1-5             rating
+ *
+ * Pure, so the mapping can be tested without a DOM. `Enter` (grid <-> loupe)
+ * arrives with the loupe in #7.
+ */
+export function actionForKey(key: string): CullAction | null {
+  switch (key) {
+    case 'ArrowRight':
+    case ' ':
+      return { kind: 'move', delta: 1 }
+    case 'ArrowLeft':
+      return { kind: 'move', delta: -1 }
+
+    case 'p':
+    case 'P':
+      return { kind: 'flags', patch: { pick: 'pick' } }
+    case 'x':
+    case 'X':
+      return { kind: 'flags', patch: { pick: 'reject' } }
+
+    // U and 0 clear the pick state. Rating is a separate axis and is left alone.
+    case 'u':
+    case 'U':
+    case '0':
+      return { kind: 'flags', patch: { pick: 'none' } }
+
+    case '1':
+    case '2':
+    case '3':
+    case '4':
+    case '5':
+      return { kind: 'flags', patch: { rating: Number(key) } }
+
+    default:
+      return null
+  }
+}
+
+/**
+ * True when a keystroke belongs to whatever the user is typing in rather than
+ * to culling.
+ */
+export function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+}
