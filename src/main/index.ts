@@ -2,9 +2,9 @@ import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import Database from 'better-sqlite3'
 import sharp from 'sharp'
-import type { ImportPlan } from '@shared/import'
+import type { ImportPlan, ImportRequest, ImportSummary } from '@shared/import'
 import { IpcChannel, type AppInfo, type FolderPurpose } from '@shared/ipc'
-import { endExifTool, scanSource } from './import'
+import { endExifTool, executeImport, scanSource, type ProgressListener } from './import'
 
 /**
  * Folders the user picked through a dialog this session. The renderer may only
@@ -59,11 +59,57 @@ async function pickFolder(
   return chosen
 }
 
-function handleScanSource(sourceDir: unknown): Promise<ImportPlan> {
-  if (typeof sourceDir !== 'string' || !approvedFolders.has(sourceDir)) {
+function requireApprovedFolder(value: unknown): string {
+  if (typeof value !== 'string' || !approvedFolders.has(value)) {
     throw new Error('Folder was not chosen through the picker')
   }
-  return scanSource(sourceDir)
+  return value
+}
+
+function handleScanSource(sourceDir: unknown): Promise<ImportPlan> {
+  return scanSource(requireApprovedFolder(sourceDir))
+}
+
+/**
+ * Move is the only destructive thing import can do, so the confirmation lives
+ * in the main process. A renderer cannot skip it by not asking.
+ */
+async function confirmMove(
+  window: BrowserWindow | null,
+  fileCount: number,
+  sourceDir: string
+): Promise<boolean> {
+  const options = {
+    type: 'warning' as const,
+    buttons: ['Cancel', 'Move files'],
+    defaultId: 0,
+    cancelId: 0,
+    message: `Move ${fileCount} file${fileCount === 1 ? '' : 's'} off the card?`,
+    detail: `They will be removed from ${sourceDir} once copied into the library. Nothing already in the library will be overwritten.`
+  }
+
+  const { response } = window
+    ? await dialog.showMessageBox(window, options)
+    : await dialog.showMessageBox(options)
+
+  return response === 1
+}
+
+async function handleRunImport(
+  window: BrowserWindow | null,
+  onProgress: ProgressListener,
+  request: unknown
+): Promise<ImportSummary | null> {
+  const { sourceDir, libraryRoot, mode } = (request ?? {}) as Partial<ImportRequest>
+  const source = requireApprovedFolder(sourceDir)
+  const library = requireApprovedFolder(libraryRoot)
+
+  if (mode !== 'copy' && mode !== 'move') throw new Error(`Unknown import mode: ${String(mode)}`)
+
+  const plan = await scanSource(source)
+  if (mode === 'move' && !(await confirmMove(window, plan.items.length, source))) return null
+
+  return executeImport(plan, library, mode, onProgress)
 }
 
 function createWindow(): void {
@@ -109,6 +155,13 @@ void app.whenReady().then(() => {
     pickFolder(BrowserWindow.fromWebContents(event.sender), purpose)
   )
   ipcMain.handle(IpcChannel.ScanSource, (_event, sourceDir: unknown) => handleScanSource(sourceDir))
+  ipcMain.handle(IpcChannel.RunImport, (event, request: unknown) =>
+    handleRunImport(
+      BrowserWindow.fromWebContents(event.sender),
+      (progress) => event.sender.send(IpcChannel.ImportProgress, progress),
+      request
+    )
+  )
 
   createWindow()
 

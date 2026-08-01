@@ -69,6 +69,74 @@ describe('buildImportPlan', () => {
     expect(plan.counts).toMatchObject({ jpg: 2, raw: 1 })
   })
 
+  // The script bucketed every file by its own date, splitting a pair across two
+  // days whenever exiftool could read the JPG but not the RAW. A split pair
+  // never pairs, and later exports as "RAW missing".
+  describe('keeping a RAW with its JPG', () => {
+    it('gives a dateless RAW the day of its JPG', () => {
+      const plan = buildImportPlan(
+        [candidate('DSC_0001.jpg'), candidate('DSC_0001.NEF')],
+        new Map([['/card/DSC_0001.jpg', '2025-10-20']])
+      )
+
+      expect(plan.items.map((item) => [item.fileName, item.day])).toEqual([
+        ['DSC_0001.jpg', '2025-10-20'],
+        ['DSC_0001.NEF', '2025-10-20']
+      ])
+      expect(plan.days).toEqual(['2025-10-20'])
+    })
+
+    it('overrides a RAW whose own date disagrees with its JPG', () => {
+      const plan = buildImportPlan(
+        [candidate('DSC_0001.jpg'), candidate('DSC_0001.NEF')],
+        new Map([
+          ['/card/DSC_0001.jpg', '2025-10-20'],
+          ['/card/DSC_0001.NEF', '2025-10-19']
+        ])
+      )
+
+      expect(plan.items[1]?.day).toBe('2025-10-20')
+    })
+
+    // Pairing is case-insensitive: the script's globs ran under nocaseglob.
+    it('pairs across filename case', () => {
+      const plan = buildImportPlan(
+        [candidate('dsc_0001.jpg'), candidate('DSC_0001.NEF')],
+        new Map([['/card/dsc_0001.jpg', '2025-10-20']])
+      )
+
+      expect(plan.items[1]?.day).toBe('2025-10-20')
+    })
+
+    it('leaves an unpaired RAW on its own date', () => {
+      const plan = buildImportPlan(
+        [candidate('ORPHAN.NEF')],
+        new Map([['/card/ORPHAN.NEF', '2025-10-19']])
+      )
+
+      expect(plan.items[0]?.day).toBe('2025-10-19')
+    })
+
+    it('sends a pair with no date at all to the unknown bucket', () => {
+      const plan = buildImportPlan(
+        [candidate('DSC_0001.jpg'), candidate('DSC_0001.NEF')],
+        new Map()
+      )
+
+      expect(plan.items.every((item) => item.day === UNKNOWN_DAY)).toBe(true)
+    })
+
+    it('does not let a RAW influence its JPG', () => {
+      const plan = buildImportPlan(
+        [candidate('DSC_0001.jpg'), candidate('DSC_0001.NEF')],
+        new Map([['/card/DSC_0001.NEF', '2025-10-19']])
+      )
+
+      expect(plan.items[0]?.day).toBe(UNKNOWN_DAY)
+      expect(plan.items[1]?.day).toBe(UNKNOWN_DAY)
+    })
+  })
+
   it('handles an empty scan', () => {
     expect(buildImportPlan([], new Map())).toEqual({
       items: [],
