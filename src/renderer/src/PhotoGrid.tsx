@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { cullUrl } from '@shared/protocol'
 import type { PhotoWithFlags } from '@shared/library'
 import { useLibrary } from './store'
@@ -8,11 +9,30 @@ const PICK_BADGE: Record<PhotoWithFlags['flags']['pick'], string | null> = {
   reject: '✕'
 }
 
-function Cell({ photo }: { photo: PhotoWithFlags }): React.JSX.Element {
+function Cell({
+  photo,
+  isFocused,
+  onFocus
+}: {
+  photo: PhotoWithFlags
+  isFocused: boolean
+  onFocus: () => void
+}): React.JSX.Element {
+  const ref = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    // Arrowing past the fold has to bring the cell with it.
+    if (isFocused) ref.current?.scrollIntoView({ block: 'nearest' })
+  }, [isFocused])
+
   const badge = PICK_BADGE[photo.flags.pick]
 
   return (
-    <figure className={`cell pick-${photo.flags.pick}`}>
+    <figure
+      ref={ref}
+      className={`cell pick-${photo.flags.pick}${isFocused ? ' focused' : ''}`}
+      onClick={onFocus}
+    >
       {photo.lowresPath ? (
         // The proxy, not the full-res JPG — that is what JPG_lowres is for.
         <img src={cullUrl(photo.lowresPath)} alt={photo.stem} loading="lazy" decoding="async" />
@@ -35,7 +55,7 @@ function Cell({ photo }: { photo: PhotoWithFlags }): React.JSX.Element {
 }
 
 export function PhotoGrid(): React.JSX.Element {
-  const { library, selectedDay, photos, loadingPhotos } = useLibrary()
+  const { library, selectedDay, photos, focused, loadingPhotos, focus } = useLibrary()
 
   if (!library) {
     return <p className="empty">Open a library to get started.</p>
@@ -52,8 +72,13 @@ export function PhotoGrid(): React.JSX.Element {
 
   return (
     <div className="grid">
-      {photos.map((photo) => (
-        <Cell key={photo.id} photo={photo} />
+      {photos.map((photo, index) => (
+        <Cell
+          key={photo.id}
+          photo={photo}
+          isFocused={index === focused}
+          onFocus={() => focus(index)}
+        />
       ))}
     </div>
   )

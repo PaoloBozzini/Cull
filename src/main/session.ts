@@ -1,9 +1,10 @@
 import { join } from 'node:path'
 import { app } from 'electron'
-import type { DaySummary, PhotoFilter, PhotoWithFlags } from '@shared/library'
+import type { DaySummary, Flags, PhotoWithFlags } from '@shared/library'
 import type { LibraryInfo } from '@shared/ipc'
 import { openLibrary, type LibraryHandle } from './library'
 import { rememberLibrary } from './library/recent'
+import { asDay, asFilter, asFlagPatch, asPhotoId } from './validate'
 
 /**
  * One library is open at a time. The protocol handler reads {@link libraryRoot}
@@ -43,23 +44,9 @@ export function listDays(): DaySummary[] {
 }
 
 export function listPhotos(day: unknown, filter: unknown): PhotoWithFlags[] {
-  if (typeof day !== 'string') throw new Error('day must be a string')
-  return requireLibrary().listPhotos(day, asFilter(filter))
+  return requireLibrary().listPhotos(asDay(day), asFilter(filter))
 }
 
-/** The filter arrives over IPC, so it is validated rather than trusted. */
-function asFilter(value: unknown): PhotoFilter {
-  if (typeof value !== 'object' || value === null) return { kind: 'all' }
-  const { kind, min } = value as { kind?: unknown; min?: unknown }
-
-  switch (kind) {
-    case 'picks':
-    case 'rejects':
-    case 'unflagged':
-      return { kind }
-    case 'rating':
-      return { kind: 'rating', min: typeof min === 'number' ? min : 0 }
-    default:
-      return { kind: 'all' }
-  }
+export function setFlags(photoId: unknown, patch: unknown): Flags {
+  return requireLibrary().setFlags(asPhotoId(photoId), asFlagPatch(patch))
 }
