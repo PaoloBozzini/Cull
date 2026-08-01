@@ -16,7 +16,7 @@ body {
 .shell {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 1rem;
   align-items: flex-start;
   padding: 4rem;
 }
@@ -28,26 +28,65 @@ h1 {
   letter-spacing: -0.02em;
 }
 
-.tagline {
-  margin: 0;
-  color: #8a8a8a;
+button {
+  padding: 0.5rem 1rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  background: #1e1e1e;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
-.versions {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 0 1rem;
-  margin-top: 2rem;
+button:hover:not(:disabled) {
+  background: #262626;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.path,
+.error {
+  margin: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.8125rem;
+}
+
+.path {
   color: #8a8a8a;
 }
 
-.versions dt {
-  text-align: right;
+.error {
+  color: #e06c6c;
 }
 
-.versions dd {
+.plan {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+}
+
+.plan p {
+  margin: 0 0 0.75rem;
+  color: #8a8a8a;
+}
+
+.plan ul {
   margin: 0;
-  color: #e8e8e8;
+  padding: 0;
+  list-style: none;
+}
+
+.plan li {
+  display: flex;
+  gap: 2rem;
+  justify-content: space-between;
+  min-width: 16rem;
+  padding: 0.25rem 0;
+  border-top: 1px solid #262626;
+}
+
+.plan li span:last-child {
+  color: #8a8a8a;
 }

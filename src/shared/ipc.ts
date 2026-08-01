@@ -1,10 +1,14 @@
+import type { ImportPlan } from './import'
+
 /**
  * The whole IPC surface lives here so main, preload and renderer share one
  * contract. Adding a channel means adding it to both maps below.
  */
 
 export const IpcChannel = {
-  AppInfo: 'app:info'
+  AppInfo: 'app:info',
+  PickFolder: 'dialog:pickFolder',
+  ScanSource: 'import:scan'
 } as const
 
 export interface AppInfo {
@@ -18,7 +22,13 @@ export interface AppInfo {
   vips: string
 }
 
+/** Which folder the user is choosing. Only affects the dialog wording. */
+export type FolderPurpose = 'source' | 'library'
+
 /** Shape exposed on `window.cull` by the preload script. */
 export interface CullApi {
   getAppInfo: () => Promise<AppInfo>
+  /** Returns the chosen absolute path, or null if the user cancelled. */
+  pickFolder: (purpose: FolderPurpose) => Promise<string | null>
+  scanSource: (sourceDir: string) => Promise<ImportPlan>
 }
