@@ -1,4 +1,5 @@
 import { DaysSidebar } from './DaysSidebar'
+import { ExportPanel } from './ExportPanel'
 import { ImportPanel } from './ImportPanel'
 import { PhotoGrid } from './PhotoGrid'
 import { useLibrary } from './store'
@@ -58,6 +59,7 @@ export function App(): React.JSX.Element {
 
       <footer className="bottombar">
         <ImportPanel />
+        <ExportPanel />
       </footer>
     </div>
   )

@@ -9,7 +9,7 @@ import type {
 } from '@shared/import'
 import { resolveInLibrary } from '../library/paths'
 import { DAY_SUBDIRS, destinationFor } from './destination'
-import { transferFile } from './transfer'
+import { transferFile } from '../transfer'
 
 export type ProgressListener = (progress: ImportProgress) => void
 

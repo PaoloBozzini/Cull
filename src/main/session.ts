@@ -1,10 +1,12 @@
 import { join } from 'node:path'
 import { app } from 'electron'
 import type { DaySummary, Flags, PhotoWithFlags } from '@shared/library'
+import type { ExportMode, ExportPlan, ExportSummary } from '@shared/export'
 import type { LibraryInfo } from '@shared/ipc'
 import { openLibrary, type LibraryHandle } from './library'
 import { rememberLibrary } from './library/recent'
 import { asDay, asFilter, asFlagPatch, asPhotoId } from './validate'
+import { executeExport, planExport as buildPlan } from './export'
 
 /**
  * One library is open at a time. The protocol handler reads {@link libraryRoot}
@@ -49,4 +51,13 @@ export function listPhotos(day: unknown, filter: unknown): PhotoWithFlags[] {
 
 export function setFlags(photoId: unknown, patch: unknown): Flags {
   return requireLibrary().setFlags(asPhotoId(photoId), asFlagPatch(patch))
+}
+
+export function planExport(): ExportPlan {
+  return buildPlan(requireLibrary())
+}
+
+export function runExport(mode: ExportMode): Promise<ExportSummary> {
+  const library = requireLibrary()
+  return executeExport(buildPlan(library), library.root, mode)
 }

@@ -236,6 +236,20 @@ figcaption {
   gap: 0.5rem;
 }
 
+.export {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.warn {
+  margin: 0;
+  color: #b98a3a;
+  font-size: 0.75rem;
+}
+
 .row {
   display: flex;
   gap: 1rem;

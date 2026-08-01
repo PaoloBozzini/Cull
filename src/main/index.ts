@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import Database from 'better-sqlite3'
 import sharp from 'sharp'
+import type { ExportSummary } from '@shared/export'
 import type { ImportPlan, ImportRequest, ImportSummary } from '@shared/import'
 import { IpcChannel, type AppInfo, type FolderPurpose } from '@shared/ipc'
 import {
@@ -143,6 +144,36 @@ async function handleRunImport(
   }
 }
 
+/**
+ * Moving picks out of the library is destructive, so its confirmation is a
+ * native dialog raised here rather than in the renderer.
+ */
+async function handleRunExport(
+  window: BrowserWindow | null,
+  mode: unknown
+): Promise<ExportSummary | null> {
+  if (mode !== 'copy' && mode !== 'move') throw new Error(`Unknown export mode: ${String(mode)}`)
+
+  if (mode === 'move') {
+    const plan = session.planExport()
+    const options = {
+      type: 'warning' as const,
+      buttons: ['Cancel', 'Move files'],
+      defaultId: 0,
+      cancelId: 0,
+      message: `Move ${plan.counts.jpg} picked photo${plan.counts.jpg === 1 ? '' : 's'} into Selected?`,
+      detail:
+        'They will be removed from their day folders. Nothing already in Selected will be overwritten.'
+    }
+    const { response } = window
+      ? await dialog.showMessageBox(window, options)
+      : await dialog.showMessageBox(options)
+    if (response !== 1) return null
+  }
+
+  return session.runExport(mode)
+}
+
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1440,
@@ -194,6 +225,10 @@ void app.whenReady().then(() => {
   )
   ipcMain.handle(IpcChannel.SetFlags, (_event, photoId: unknown, patch: unknown) =>
     session.setFlags(photoId, patch)
+  )
+  ipcMain.handle(IpcChannel.PlanExport, () => session.planExport())
+  ipcMain.handle(IpcChannel.RunExport, (event, mode: unknown) =>
+    handleRunExport(BrowserWindow.fromWebContents(event.sender), mode)
   )
   ipcMain.handle(IpcChannel.PickFolder, (event, purpose: FolderPurpose) =>
     pickFolder(BrowserWindow.fromWebContents(event.sender), purpose)

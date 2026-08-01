@@ -1,3 +1,4 @@
+import type { ExportMode, ExportPlan, ExportSummary } from './export'
 import type { ImportPlan, ImportProgress, ImportRequest, ImportSummary } from './import'
 import type { DaySummary, FlagPatch, Flags, PhotoFilter, PhotoWithFlags } from './library'
 
@@ -17,7 +18,9 @@ export const IpcChannel = {
   CloseLibrary: 'library:close',
   ListDays: 'library:days',
   ListPhotos: 'library:photos',
-  SetFlags: 'library:setFlags'
+  SetFlags: 'library:setFlags',
+  PlanExport: 'export:plan',
+  RunExport: 'export:run'
 } as const
 
 export interface AppInfo {
@@ -56,4 +59,8 @@ export interface CullApi {
   listDays: () => Promise<DaySummary[]>
   listPhotos: (day: string, filter?: PhotoFilter) => Promise<PhotoWithFlags[]>
   setFlags: (photoId: number, patch: FlagPatch) => Promise<Flags>
+
+  planExport: () => Promise<ExportPlan>
+  /** Resolves to null when a move was not confirmed. */
+  runExport: (mode: ExportMode) => Promise<ExportSummary | null>
 }
