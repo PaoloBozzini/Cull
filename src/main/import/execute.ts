@@ -5,7 +5,7 @@ import type {
   ImportMode,
   ImportPlan,
   ImportProgress,
-  ImportSummary
+  TransferSummary
 } from '@shared/import'
 import { resolveInLibrary } from '../library/paths'
 import { DAY_SUBDIRS, destinationFor } from './destination'
@@ -27,7 +27,7 @@ export async function executeImport(
   libraryRoot: string,
   mode: ImportMode,
   onProgress?: ProgressListener
-): Promise<ImportSummary> {
+): Promise<TransferSummary> {
   const root = resolve(libraryRoot)
   await createDayDirectories(root, plan.days)
 

@@ -103,7 +103,8 @@ export function App(): React.JSX.Element {
       {summary && (
         <section className="plan">
           <p>
-            {summary.imported} imported · {summary.skipped} already there ·{' '}
+            {summary.imported} imported · {summary.skipped} already there · {summary.registered}{' '}
+            recorded · {summary.lowresCreated} proxies · {summary.unpaired.length} without a RAW ·{' '}
             {summary.failures.length} failed
           </p>
           <ul>

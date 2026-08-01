@@ -53,7 +53,8 @@ export interface ImportFailure {
   reason: string
 }
 
-export interface ImportSummary {
+/** What moving bytes onto disk produced. Knows nothing about proxies or pairing. */
+export interface TransferSummary {
   mode: ImportMode
   /** Files written into the library. */
   imported: number
@@ -62,4 +63,14 @@ export interface ImportSummary {
   failures: ImportFailure[]
   /** Day buckets that received at least one file. */
   days: string[]
+}
+
+/** A transfer plus the registration pass that followed it. */
+export interface ImportSummary extends TransferSummary {
+  /** Photos recorded in the database. */
+  registered: number
+  /** Lowres proxies generated. An existing proxy is left alone. */
+  lowresCreated: number
+  /** JPGs that reached the library with no matching RAW. */
+  unpaired: string[]
 }

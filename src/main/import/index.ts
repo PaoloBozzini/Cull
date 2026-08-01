@@ -18,3 +18,6 @@ export async function scanSource(sourceDir: string, tool?: TagReader): Promise<I
 
 export { endExifTool } from './exif'
 export { executeImport, type ProgressListener } from './execute'
+export { registerDay, registerDays, type RegistrationResult } from './register'
+export { generateLowres, LOWRES_MAX_WIDTH, LOWRES_QUALITY } from './lowres'
+export { findRawFor } from './pairing'

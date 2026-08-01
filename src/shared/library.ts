@@ -21,6 +21,21 @@ export interface Photo {
   importedAt: string
 }
 
+/**
+ * What gets stored in `photos.exif_json`: the fields the UI shows, not a full
+ * tag dump. Originals are never modified, so anything else can be re-read from
+ * the file on demand.
+ */
+export interface PhotoExif {
+  camera: string | null
+  lens: string | null
+  iso: number | null
+  aperture: number | null
+  shutter: string | null
+  focalLength: string | null
+  dateTimeOriginal: string | null
+}
+
 export interface Flags {
   pick: PickState
   rating: number

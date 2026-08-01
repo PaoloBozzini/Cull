@@ -4,7 +4,14 @@ import Database from 'better-sqlite3'
 import sharp from 'sharp'
 import type { ImportPlan, ImportRequest, ImportSummary } from '@shared/import'
 import { IpcChannel, type AppInfo, type FolderPurpose } from '@shared/ipc'
-import { endExifTool, executeImport, scanSource, type ProgressListener } from './import'
+import {
+  endExifTool,
+  executeImport,
+  registerDays,
+  scanSource,
+  type ProgressListener
+} from './import'
+import { openLibrary } from './library'
 
 /**
  * Folders the user picked through a dialog this session. The renderer may only
@@ -109,7 +116,23 @@ async function handleRunImport(
   const plan = await scanSource(source)
   if (mode === 'move' && !(await confirmMove(window, plan.items.length, source))) return null
 
-  return executeImport(plan, library, mode, onProgress)
+  const transfer = await executeImport(plan, library, mode, onProgress)
+
+  // Second pass, over the library rather than the card: pair each JPG with its
+  // RAW, generate the proxies, and record everything.
+  const handle = openLibrary(library)
+  try {
+    const registration = await registerDays(handle, transfer.days)
+    return {
+      ...transfer,
+      registered: registration.registered,
+      lowresCreated: registration.lowresCreated,
+      unpaired: registration.unpaired,
+      failures: [...transfer.failures, ...registration.failures]
+    }
+  } finally {
+    handle.close()
+  }
 }
 
 function createWindow(): void {
