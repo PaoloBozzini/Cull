@@ -52,6 +52,7 @@ function Cell({
           {photo.flags.rating > 0 && (
             <span className="rating">{'★'.repeat(photo.flags.rating)}</span>
           )}
+          {photo.flags.color && <span className={`swatch ${photo.flags.color}`} />}
           {!photo.rawPath && <span className="norawtag">no RAW</span>}
           {photo.missingAt && <span className="gonetag">gone</span>}
         </span>

@@ -42,8 +42,9 @@ describe('actionForKey', () => {
       expect(actionForKey('3')).not.toHaveProperty('patch.pick')
     })
 
-    it('has no 6, since ratings stop at 5', () => {
-      expect(actionForKey('6')).toBe(null)
+    // Ratings stop at 5; 6 onwards belong to the colour labels.
+    it('does not treat 6 as a rating', () => {
+      expect(actionForKey('6')).not.toHaveProperty('patch.rating')
     })
   })
 
@@ -61,8 +62,35 @@ describe('actionForKey', () => {
     })
   })
 
+  describe('colour labels', () => {
+    it.each([
+      ['6', 'red'],
+      ['7', 'yellow'],
+      ['8', 'green'],
+      ['9', 'blue']
+    ])('%s sets %s', (key, color) => {
+      expect(actionForKey(key)).toEqual({ kind: 'color', color })
+    })
+
+    // 0 already clears the pick; the colour keys toggle instead of spending
+    // another key on "no colour".
+    it('does not collide with the pick-clearing 0', () => {
+      expect(actionForKey('0')).toEqual({ kind: 'flags', patch: { pick: 'none' } })
+    })
+  })
+
+  describe('compare', () => {
+    it.each(['c', 'C'])('%s toggles 2-up compare', (key) => {
+      expect(actionForKey(key)).toEqual({ kind: 'toggleCompare' })
+    })
+
+    it('Tab swaps the active side', () => {
+      expect(actionForKey('Tab')).toEqual({ kind: 'swapSide' })
+    })
+  })
+
   describe('keys that do nothing', () => {
-    it.each(['a', 'Tab', 'Shift', 'ArrowUp', 'ArrowDown', '9'])('%s is unmapped', (key) => {
+    it.each(['a', 'Shift', 'ArrowUp', 'ArrowDown'])('%s is unmapped', (key) => {
       expect(actionForKey(key)).toBe(null)
     })
   })

@@ -239,6 +239,60 @@ describe('listPhotos filters', () => {
     lib.close()
   })
 
+  describe('colour labels', () => {
+    it('filters by colour', () => {
+      const lib = openLibrary(root)
+      const red = lib.upsertPhoto(photo({ stem: 'RED' }))
+      const blue = lib.upsertPhoto(photo({ stem: 'BLUE' }))
+      lib.upsertPhoto(photo({ stem: 'PLAIN' }))
+      lib.setFlags(red, { color: 'red' })
+      lib.setFlags(blue, { color: 'blue' })
+
+      expect(
+        lib.listPhotos('2025-10-20', { kind: 'color', color: 'red' }).map((p) => p.stem)
+      ).toEqual(['RED'])
+      lib.close()
+    })
+
+    it('survives a re-open', () => {
+      const first = openLibrary(root)
+      const id = first.upsertPhoto(photo())
+      first.setFlags(id, { color: 'green' })
+      first.close()
+
+      const second = openLibrary(root)
+      expect(second.getPhoto(id)?.flags.color).toBe('green')
+      second.close()
+    })
+
+    it('is independent of pick and rating', () => {
+      const lib = openLibrary(root)
+      const id = lib.upsertPhoto(photo())
+      lib.setFlags(id, { pick: 'pick', rating: 4 })
+      lib.setFlags(id, { color: 'yellow' })
+
+      expect(lib.getPhoto(id)?.flags).toMatchObject({
+        pick: 'pick',
+        rating: 4,
+        color: 'yellow'
+      })
+      lib.close()
+    })
+
+    // Unflagged means untouched, so a colour alone keeps a photo out of it.
+    it('keeps a coloured photo out of the unflagged filter', () => {
+      const lib = openLibrary(root)
+      const id = lib.upsertPhoto(photo({ stem: 'COLOURED' }))
+      lib.upsertPhoto(photo({ stem: 'UNTOUCHED' }))
+      lib.setFlags(id, { color: 'red' })
+
+      expect(lib.listPhotos('2025-10-20', { kind: 'unflagged' }).map((p) => p.stem)).toEqual([
+        'UNTOUCHED'
+      ])
+      lib.close()
+    })
+  })
+
   it('does not leak photos from another day', () => {
     const lib = seed()
     lib.upsertPhoto(photo({ day: '2025-10-21', stem: 'OTHER' }))

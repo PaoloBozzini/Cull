@@ -1,4 +1,4 @@
-import type { FlagPatch, PhotoFilter } from '@shared/library'
+import { isColorLabel, type FlagPatch, type PhotoFilter } from '@shared/library'
 
 /**
  * Everything the renderer sends is rebuilt field by field rather than passed
@@ -17,7 +17,8 @@ export function asFlagPatch(value: unknown): FlagPatch {
   }
   // `color` present-and-null is meaningful: it clears the label. Absent is not.
   if ('color' in value) {
-    patch.color = typeof color === 'string' ? color : null
+    // Only the known labels, or an explicit clear.
+    patch.color = isColorLabel(color) ? color : null
   }
   return patch
 }
@@ -33,6 +34,10 @@ export function asFilter(value: unknown): PhotoFilter {
       return { kind }
     case 'rating':
       return { kind: 'rating', min: typeof min === 'number' ? min : 0 }
+    case 'color': {
+      const { color } = value as { color?: unknown }
+      return isColorLabel(color) ? { kind: 'color', color } : { kind: 'all' }
+    }
     default:
       return { kind: 'all' }
   }

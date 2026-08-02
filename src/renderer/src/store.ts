@@ -1,5 +1,11 @@
 import { create } from 'zustand'
-import type { DaySummary, FlagPatch, PhotoFilter, PhotoWithFlags } from '@shared/library'
+import type {
+  ColorLabel,
+  DaySummary,
+  FlagPatch,
+  PhotoFilter,
+  PhotoWithFlags
+} from '@shared/library'
 import type { LibraryInfo } from '@shared/ipc'
 import type { RescanSummary } from '@shared/rescan'
 
@@ -13,6 +19,10 @@ interface LibraryState {
   /** Index into `photos`; -1 when the day is empty. */
   focused: number
   view: 'grid' | 'loupe'
+  /** Index of the pinned photo while comparing, or null when not comparing. */
+  compareWith: number | null
+  /** Which side of a compare the keys act on. */
+  activeSide: 'a' | 'b'
   /** Fit the window, or one image pixel per device pixel. */
   zoom: 'fit' | 'actual'
   loadingPhotos: boolean
@@ -30,6 +40,10 @@ interface LibraryState {
   exitLoupe: () => void
   toggleZoom: () => void
   setZoom: (zoom: 'fit' | 'actual') => void
+  toggleCompare: () => void
+  swapSide: () => void
+  /** Sets a colour, or clears it when it is already that colour. */
+  applyColor: (color: ColorLabel) => Promise<void>
   /** Applies a flag change to the focused photo. */
   applyFlags: (patch: FlagPatch) => Promise<void>
 }
@@ -62,7 +76,8 @@ async function load(set: Set, get: Get, day: string, filter: PhotoFilter): Promi
     const photos = await window.cull.listPhotos(day, filter)
     // Discard a slow response whose day or filter has since been replaced.
     if (get().selectedDay === day && get().filter === filter) {
-      set({ photos, focused: photos.length > 0 ? 0 : -1 })
+      // The pinned compare index refers to the old list, so drop it.
+      set({ photos, focused: photos.length > 0 ? 0 : -1, compareWith: null, activeSide: 'b' })
     }
   } catch (cause) {
     set({ error: message(cause) })
@@ -80,6 +95,8 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   focused: -1,
   view: 'grid',
   zoom: 'fit',
+  compareWith: null,
+  activeSide: 'b',
   loadingPhotos: false,
   error: null,
 
@@ -150,7 +167,35 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   // than parked wherever the last pan left it.
   toggleView: () => set(get().view === 'loupe' ? { view: 'grid', zoom: 'fit' } : { view: 'loupe' }),
 
-  exitLoupe: () => set({ view: 'grid', zoom: 'fit' }),
+  exitLoupe: () => set({ view: 'grid', zoom: 'fit', compareWith: null, activeSide: 'b' }),
+
+  /**
+   * Pins the current photo as the left side and moves to the next one, so the
+   * arrows walk the right side against a fixed reference.
+   */
+  toggleCompare: () => {
+    const { compareWith, focused, photos } = get()
+    if (compareWith !== null) {
+      set({ compareWith: null, activeSide: 'b', zoom: 'fit' })
+      return
+    }
+    if (photos.length < 2 || focused < 0) return
+
+    const next = focused + 1 < photos.length ? focused + 1 : focused - 1
+    set({ compareWith: focused, focused: next, activeSide: 'b', zoom: 'fit' })
+  },
+
+  swapSide: () => {
+    if (get().compareWith === null) return
+    set({ activeSide: get().activeSide === 'a' ? 'b' : 'a' })
+  },
+
+  applyColor: async (color) => {
+    const { photos, compareWith, activeSide, focused } = get()
+    const index = compareWith !== null && activeSide === 'a' ? compareWith : focused
+    const current = photos[index]?.flags.color
+    await get().applyFlags({ color: current === color ? null : color })
+  },
 
   toggleZoom: () => set({ zoom: get().zoom === 'fit' ? 'actual' : 'fit' }),
 
@@ -159,8 +204,10 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   moveFocus: (delta) => set({ focused: clamp(get().focused + delta, get().photos.length) }),
 
   applyFlags: async (patch) => {
-    const { photos, focused, selectedDay } = get()
-    const photo = photos[focused]
+    const { photos, focused, selectedDay, compareWith, activeSide } = get()
+    // While comparing, the keys act on whichever side is active.
+    const index = compareWith !== null && activeSide === 'a' ? compareWith : focused
+    const photo = photos[index]
     if (!photo || !selectedDay) return
 
     const before = photo.flags
@@ -168,9 +215,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
 
     // Optimistic: the badge must land on the keypress, not on the round trip.
     set({
-      photos: photos.map((entry, index) =>
-        index === focused ? { ...entry, flags: after } : entry
-      ),
+      photos: photos.map((entry, at) => (at === index ? { ...entry, flags: after } : entry)),
       days: adjustPicks(
         get().days,
         selectedDay,

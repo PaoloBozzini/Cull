@@ -5,6 +5,18 @@ export const UNKNOWN_DAY = 'sconosciuta'
 
 export type PickState = 'none' | 'pick' | 'reject'
 
+/**
+ * Lightroom's colour labels on their usual keys, so the muscle memory carries
+ * over. Pressing the same key again clears the label, which avoids spending
+ * another key on "no colour".
+ */
+export const COLOR_LABELS = ['red', 'yellow', 'green', 'blue'] as const
+export type ColorLabel = (typeof COLOR_LABELS)[number]
+
+export function isColorLabel(value: unknown): value is ColorLabel {
+  return typeof value === 'string' && (COLOR_LABELS as readonly string[]).includes(value)
+}
+
 export interface Photo {
   id: number
   /** `YYYY-MM-DD`, or `sconosciuta`. */
@@ -60,6 +72,7 @@ export type PhotoFilter =
   | { kind: 'rejects' }
   | { kind: 'unflagged' }
   | { kind: 'rating'; min: number }
+  | { kind: 'color'; color: ColorLabel }
 
 /** Fields written by import. Flags are never touched here. */
 export interface PhotoInput {
