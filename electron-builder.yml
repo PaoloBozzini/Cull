@@ -1,0 +1,42 @@
+appId: com.paolobozzini.cull
+productName: Cull
+copyright: Copyright © 2026 Paolo Bozzini
+
+directories:
+  buildResources: build
+  output: release
+
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+  - '!**/{.eslintcache,.DS_Store}'
+
+# Anything that has to exist as a real file on disk rather than inside the
+# asar archive: native bindings are dlopen'd, and exiftool is executed.
+asarUnpack:
+  - '**/*.node'
+  # exiftool-vendored rewrites app.asar -> app.asar.unpacked itself, but only
+  # if the binary was actually unpacked. Without this, EXIF reads fail in the
+  # packaged app while working perfectly in dev.
+  - node_modules/exiftool-vendored.pl/**
+  - node_modules/sharp/**
+  - node_modules/@img/**
+
+mac:
+  category: public.app-category.photography
+  icon: build/icon.icns
+  darkModeSupport: true
+  target:
+    - target: dmg
+      arch: [arm64]
+    - target: zip
+      arch: [arm64]
+  # No Developer ID yet, so signing is skipped rather than half-done. The
+  # README explains how to open the result past Gatekeeper.
+  identity: null
+
+dmg:
+  artifactName: ${productName}-${version}-${arch}.dmg
+
+npmRebuild: true
