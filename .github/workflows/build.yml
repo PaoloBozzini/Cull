@@ -56,6 +56,9 @@ jobs:
       # case-sensitive filesystem and the others.
       - run: npm test
 
+      # electron-builder packages out/, it does not produce it.
+      - run: npm run build
+
       - run: npx electron-builder ${{ matrix.target }} --publish never
 
       - uses: actions/upload-artifact@v4

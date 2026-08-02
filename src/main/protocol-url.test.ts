@@ -1,8 +1,9 @@
+import { join, resolve, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { cullUrl } from '@shared/protocol'
 import { CullUrlError, resolveCullUrl } from './protocol-url'
 
-const ROOT = '/photos/Norvegia'
+const ROOT = resolve(sep, 'photos', 'Norvegia')
 
 function statusOf(root: string | null, url: string): number {
   try {
@@ -28,19 +29,19 @@ describe('cullUrl', () => {
 
   it('round-trips a filename with spaces and a hash', () => {
     const relative = '2025-10-20/JPG/holiday #1.jpg'
-    expect(resolveCullUrl(ROOT, cullUrl(relative))).toBe(`${ROOT}/${relative}`)
+    expect(resolveCullUrl(ROOT, cullUrl(relative))).toBe(join(ROOT, ...relative.split('/')))
   })
 
   it('round-trips a non-ASCII filename', () => {
     const relative = 'sconosciuta/JPG/fjord_øy.jpg'
-    expect(resolveCullUrl(ROOT, cullUrl(relative))).toBe(`${ROOT}/${relative}`)
+    expect(resolveCullUrl(ROOT, cullUrl(relative))).toBe(join(ROOT, ...relative.split('/')))
   })
 })
 
 describe('resolveCullUrl', () => {
   it('resolves a path inside the library', () => {
     expect(resolveCullUrl(ROOT, 'cull://library/2025-10-20/JPG_lowres/a_lowres.jpg')).toBe(
-      '/photos/Norvegia/2025-10-20/JPG_lowres/a_lowres.jpg'
+      join(ROOT, '2025-10-20', 'JPG_lowres', 'a_lowres.jpg')
     )
   })
 
@@ -54,14 +55,11 @@ describe('resolveCullUrl', () => {
    */
   describe('traversal normalised away by URL parsing', () => {
     it.each([
-      ['cull://library/../../etc/passwd', '/photos/Norvegia/etc/passwd'],
-      ['cull://library/2025-10-20/../../../etc/passwd', '/photos/Norvegia/etc/passwd'],
-      [
-        'cull://library/../Norvegia-backup/secret.jpg',
-        '/photos/Norvegia/Norvegia-backup/secret.jpg'
-      ]
-    ])('%s stays inside the library', (url, expected) => {
-      expect(resolveCullUrl(ROOT, url)).toBe(expected)
+      ['cull://library/../../etc/passwd', ['etc', 'passwd']],
+      ['cull://library/2025-10-20/../../../etc/passwd', ['etc', 'passwd']],
+      ['cull://library/../Norvegia-backup/secret.jpg', ['Norvegia-backup', 'secret.jpg']]
+    ])('%s stays inside the library', (url, segments) => {
+      expect(resolveCullUrl(ROOT, url)).toBe(join(ROOT, ...segments))
     })
   })
 

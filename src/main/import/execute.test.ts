@@ -19,7 +19,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  rmSync(join(card, '..'), { recursive: true, force: true })
+  rmSync(join(card, '..'), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 })
 
 function onCard(fileName: string, contents = fileName): string {

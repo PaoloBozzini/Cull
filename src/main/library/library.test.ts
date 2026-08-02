@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { PhotoInput } from '@shared/library'
 import { LATEST_VERSION, openLibrary } from './index'
@@ -13,7 +13,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  rmSync(root, { recursive: true, force: true })
+  rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 })
 
 function photo(overrides: Partial<PhotoInput> = {}): PhotoInput {
@@ -40,7 +40,7 @@ describe('openLibrary', () => {
 
   it('names the library after its folder', () => {
     const lib = openLibrary(root)
-    expect(lib.name).toBe(root.split('/').pop())
+    expect(lib.name).toBe(basename(root))
     lib.close()
   })
 

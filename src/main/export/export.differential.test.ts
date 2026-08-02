@@ -127,7 +127,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  rmSync(base, { recursive: true, force: true })
+  rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 })
 
 function runScript(): void {
