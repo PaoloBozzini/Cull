@@ -1,4 +1,5 @@
 import type { ExportMode, ExportPlan, ExportSummary } from './export'
+import type { Histogram } from './histogram'
 import type { RescanSummary } from './rescan'
 import type { ImportPlan, ImportProgress, ImportRequest, ImportSummary } from './import'
 import type { DaySummary, FlagPatch, Flags, PhotoFilter, PhotoWithFlags } from './library'
@@ -21,6 +22,8 @@ export const IpcChannel = {
   ListPhotos: 'library:photos',
   SetFlags: 'library:setFlags',
   RescanLibrary: 'library:rescan',
+  Histogram: 'library:histogram',
+  FullExif: 'library:fullExif',
   PlanExport: 'export:plan',
   RunExport: 'export:run'
 } as const
@@ -63,6 +66,10 @@ export interface CullApi {
   setFlags: (photoId: number, patch: FlagPatch) => Promise<Flags>
 
   rescanLibrary: () => Promise<RescanSummary>
+  /** Computed in the main process from the lowres proxy. */
+  histogram: (photoId: number) => Promise<Histogram>
+  /** Re-read from the file on demand; the DB only keeps the fields the UI shows. */
+  fullExif: (photoId: number) => Promise<Record<string, string>>
 
   planExport: () => Promise<ExportPlan>
   /** Resolves to null when a move was not confirmed. */

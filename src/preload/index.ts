@@ -16,6 +16,8 @@ const api: CullApi = {
   setFlags: (photoId, patch) => ipcRenderer.invoke(IpcChannel.SetFlags, photoId, patch),
 
   rescanLibrary: () => ipcRenderer.invoke(IpcChannel.RescanLibrary),
+  histogram: (photoId) => ipcRenderer.invoke(IpcChannel.Histogram, photoId),
+  fullExif: (photoId) => ipcRenderer.invoke(IpcChannel.FullExif, photoId),
 
   planExport: () => ipcRenderer.invoke(IpcChannel.PlanExport),
   runExport: (mode) => ipcRenderer.invoke(IpcChannel.RunExport, mode),

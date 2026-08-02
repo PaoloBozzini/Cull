@@ -4,6 +4,7 @@ import { ExportPanel } from './ExportPanel'
 import { FilterBar } from './FilterBar'
 import { ImportPanel } from './ImportPanel'
 import { Loupe } from './Loupe'
+import { Overlays } from './Overlays'
 import { PhotoGrid } from './PhotoGrid'
 import { useLibrary } from './store'
 import { useCullKeys } from './useCullKeys'
@@ -57,6 +58,12 @@ export function App(): React.JSX.Element {
             <span>
               <kbd>C</kbd> compare
             </span>
+            <span>
+              <kbd>I</kbd> exif
+            </span>
+            <span>
+              <kbd>H</kbd> histogram
+            </span>
           </span>
         )}
       </header>
@@ -72,6 +79,7 @@ export function App(): React.JSX.Element {
       </div>
 
       <Loupe />
+      <Overlays />
       <Compare />
 
       <footer className="bottombar">

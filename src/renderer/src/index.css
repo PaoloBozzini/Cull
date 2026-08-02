@@ -509,3 +509,72 @@ figcaption {
 .compare-bar .marks {
   margin-left: auto;
 }
+
+/* --- loupe overlays --- */
+
+.overlays {
+  position: fixed;
+  z-index: 11;
+  top: 4.5rem;
+  right: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-end;
+  max-height: calc(100vh - 7rem);
+  pointer-events: none;
+}
+
+.panel {
+  padding: 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgb(12 12 12 / 92%);
+  pointer-events: auto;
+}
+
+.histogram canvas {
+  display: block;
+  width: 256px;
+  height: 110px;
+}
+
+.exif {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+  overflow-y: auto;
+  max-height: 60vh;
+  min-width: 16rem;
+}
+
+.exif dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.125rem 0.75rem;
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.exif dl > div {
+  display: contents;
+}
+
+.exif dt {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.exif dd {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.exif dl.full {
+  overflow-y: auto;
+  max-height: 40vh;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.6875rem;
+}

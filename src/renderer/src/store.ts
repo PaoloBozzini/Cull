@@ -23,6 +23,8 @@ interface LibraryState {
   compareWith: number | null
   /** Which side of a compare the keys act on. */
   activeSide: 'a' | 'b'
+  showExif: boolean
+  showHistogram: boolean
   /** Fit the window, or one image pixel per device pixel. */
   zoom: 'fit' | 'actual'
   loadingPhotos: boolean
@@ -41,11 +43,34 @@ interface LibraryState {
   toggleZoom: () => void
   setZoom: (zoom: 'fit' | 'actual') => void
   toggleCompare: () => void
+  toggleExif: () => void
+  toggleHistogram: () => void
   swapSide: () => void
   /** Sets a colour, or clears it when it is already that colour. */
   applyColor: (color: ColorLabel) => Promise<void>
   /** Applies a flag change to the focused photo. */
   applyFlags: (patch: FlagPatch) => Promise<void>
+}
+
+/**
+ * Overlay toggles are view preferences, not library data, so they live in
+ * localStorage rather than in the library's database — they should follow the
+ * person, not the folder.
+ */
+function readPreference(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === 'true'
+  } catch {
+    return false
+  }
+}
+
+function writePreference(key: string, value: boolean): void {
+  try {
+    window.localStorage.setItem(key, String(value))
+  } catch {
+    // A blocked storage API is not worth failing a keystroke over.
+  }
 }
 
 function message(cause: unknown): string {
@@ -97,6 +122,8 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   zoom: 'fit',
   compareWith: null,
   activeSide: 'b',
+  showExif: readPreference('cull.showExif'),
+  showHistogram: readPreference('cull.showHistogram'),
   loadingPhotos: false,
   error: null,
 
@@ -183,6 +210,18 @@ export const useLibrary = create<LibraryState>((set, get) => ({
 
     const next = focused + 1 < photos.length ? focused + 1 : focused - 1
     set({ compareWith: focused, focused: next, activeSide: 'b', zoom: 'fit' })
+  },
+
+  toggleExif: () => {
+    const next = !get().showExif
+    writePreference('cull.showExif', next)
+    set({ showExif: next })
+  },
+
+  toggleHistogram: () => {
+    const next = !get().showHistogram
+    writePreference('cull.showHistogram', next)
+    set({ showHistogram: next })
   },
 
   swapSide: () => {
