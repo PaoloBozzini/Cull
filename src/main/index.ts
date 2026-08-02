@@ -227,6 +227,8 @@ void app.whenReady().then(() => {
     session.setFlags(photoId, patch)
   )
   ipcMain.handle(IpcChannel.RescanLibrary, () => session.rescan())
+  ipcMain.handle(IpcChannel.Histogram, (_event, photoId: unknown) => session.histogram(photoId))
+  ipcMain.handle(IpcChannel.FullExif, (_event, photoId: unknown) => session.fullExif(photoId))
   ipcMain.handle(IpcChannel.PlanExport, () => session.planExport())
   ipcMain.handle(IpcChannel.RunExport, (event, mode: unknown) =>
     handleRunExport(BrowserWindow.fromWebContents(event.sender), mode)

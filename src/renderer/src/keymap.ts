@@ -9,6 +9,8 @@ export type CullAction =
   | { kind: 'color'; color: ColorLabel }
   | { kind: 'toggleCompare' }
   | { kind: 'swapSide' }
+  | { kind: 'toggleExif' }
+  | { kind: 'toggleHistogram' }
 
 /**
  * Photo Mechanic / Lightroom muscle memory:
@@ -24,6 +26,8 @@ export type CullAction =
  *   6-9             colour label, pressing the same one again clears it
  *   C               2-up compare
  *   Tab             swap which side of a compare the keys apply to
+ *   I               EXIF overlay
+ *   H               histogram
  *   Escape          back to the grid
  *
  * Pure, so the mapping can be tested without a DOM.
@@ -64,6 +68,13 @@ export function actionForKey(key: string): CullAction | null {
       const color = COLOR_LABELS[Number(key) - 6]
       return color ? { kind: 'color', color } : null
     }
+
+    case 'i':
+    case 'I':
+      return { kind: 'toggleExif' }
+    case 'h':
+    case 'H':
+      return { kind: 'toggleHistogram' }
 
     case 'c':
     case 'C':

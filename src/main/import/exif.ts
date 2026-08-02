@@ -37,3 +37,31 @@ export async function readCaptureDays(
 export function endExifTool(): Promise<void> {
   return exiftool.end()
 }
+
+/**
+ * Every tag exiftool can read, flattened to strings for display. Used only for
+ * the metadata table, one photo at a time.
+ */
+export async function readFullExif(
+  path: string,
+  tool: TagReader = exiftool
+): Promise<Record<string, string>> {
+  try {
+    const tags = await tool.read(path)
+    const out: Record<string, string> = {}
+
+    for (const [key, value] of Object.entries(tags)) {
+      // Internal bookkeeping from exiftool itself, not metadata about the photo.
+      if (key.startsWith('Source') || key === 'errors' || key === 'warnings') continue
+      if (value === null || value === undefined) continue
+      if (typeof value === 'object' && !('toString' in value)) continue
+
+      const text = String(value)
+      if (text !== '' && text !== '[object Object]') out[key] = text
+    }
+
+    return out
+  } catch {
+    return {}
+  }
+}

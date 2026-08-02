@@ -2,13 +2,18 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import type { DaySummary, Flags, PhotoWithFlags } from '@shared/library'
 import type { ExportMode, ExportPlan, ExportSummary } from '@shared/export'
+import type { Histogram } from '@shared/histogram'
 import type { RescanSummary } from '@shared/rescan'
 import type { LibraryInfo } from '@shared/ipc'
+import { emptyHistogram } from '@shared/histogram'
 import { openLibrary, type LibraryHandle } from './library'
+import { resolveInLibrary } from './library/paths'
 import { rememberLibrary } from './library/recent'
 import { asDay, asFilter, asFlagPatch, asPhotoId } from './validate'
 import { executeExport, planExport as buildPlan } from './export'
 import { rescanLibrary } from './import'
+import { computeHistogram } from './histogram'
+import { readFullExif } from './import/exif'
 
 /**
  * One library is open at a time. The protocol handler reads {@link libraryRoot}
@@ -69,4 +74,23 @@ export async function rescan(): Promise<RescanSummary> {
   const { daysScanned, registered, lowresCreated, unpaired, nowMissing, restored, failures } =
     await rescanLibrary(library)
   return { daysScanned, registered, lowresCreated, unpaired, nowMissing, restored, failures }
+}
+
+export async function histogram(photoId: unknown): Promise<Histogram> {
+  const library = requireLibrary()
+  const photo = library.getPhoto(asPhotoId(photoId))
+  if (!photo?.lowresPath) return emptyHistogram()
+  return computeHistogram(resolveInLibrary(library.root, photo.lowresPath))
+}
+
+/**
+ * The full tag dump, read from the file rather than the database. Only the
+ * fields the UI always shows are stored; the rest is a few tens of kilobytes
+ * per photo and is cheap to re-read for the one frame being looked at.
+ */
+export async function fullExif(photoId: unknown): Promise<Record<string, string>> {
+  const library = requireLibrary()
+  const photo = library.getPhoto(asPhotoId(photoId))
+  if (!photo) return {}
+  return readFullExif(resolveInLibrary(library.root, photo.jpgPath))
 }
