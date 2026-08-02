@@ -11,7 +11,13 @@ for the ride.
 
 ## Status
 
-Scaffold only. Work is tracked as GitHub issues under the `MVP` milestone.
+The MVP pipeline works end to end: import a card, browse by day, cull with the
+keyboard, and export the picks. Remaining work is tracked as GitHub issues under
+the `Polish` milestone.
+
+The `Selected/` tree the export produces is checked against the original
+`sync_selected.sh` byte for byte in the test suite, so the app and the scripts
+stay interchangeable.
 
 ## Stack
 
@@ -50,6 +56,43 @@ to the library root, so flags travel with the photos to another machine.
 **Non-destructive by default.** Import and export copy; moving is an explicit, confirmed
 choice. Nothing is ever overwritten.
 
+## Building a Mac app
+
+```sh
+npm run build:mac    # -> release/Cull-<version>-arm64.dmg (and a .zip)
+```
+
+The build is **arm64 only** and **unsigned** — there is no Developer ID yet, so
+signing is skipped rather than half-done. macOS will refuse to open it on the
+first try. Either right-click the app and choose _Open_, or clear the quarantine
+flag:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Cull.app
+```
+
+The app carries its own SQLite, libvips and exiftool, so a machine with no Node,
+no Homebrew and no system `exiftool` can run it. That is verified rather than
+assumed — see the packaging notes below.
+
+### What has to survive packaging
+
+Three dependencies must exist as real files rather than inside the asar archive,
+because they are either `dlopen`ed or executed:
+
+| Dependency             | Why                                        |
+| ---------------------- | ------------------------------------------ |
+| `better-sqlite3`       | native `.node` binding                     |
+| `sharp` / `@img`       | native binding plus the libvips dylib      |
+| `exiftool-vendored.pl` | a Perl script that gets spawned as a child |
+
+`electron-builder.yml` lists all of them under `asarUnpack`. `exiftool-vendored`
+rewrites `app.asar` to `app.asar.unpacked` itself, but only finds the binary if
+it was actually unpacked — miss that and EXIF reads fail in the packaged app
+while working perfectly in development.
+
+exiftool needs a Perl interpreter. macOS ships one at `/usr/bin/perl`.
+
 ## Development
 
 ```sh
@@ -58,7 +101,9 @@ npm run dev       # dev server + Electron window
 npm run typecheck # tsc over main/preload/shared and renderer separately
 npm run lint
 npm test
+npm run test:coverage # enforces the floor on the script-behaviour modules
 npm run build     # typecheck + production bundle into out/
+npm run build:mac # the above, packaged into a .dmg
 ```
 
 If `npm run dev` fails with `Error: Electron uninstall`, Electron's own postinstall did not
