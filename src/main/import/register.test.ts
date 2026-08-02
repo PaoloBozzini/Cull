@@ -143,6 +143,7 @@ describe('registerDay', () => {
     expect(await registerDay(library, DAY, stubReader())).toEqual({
       registered: 0,
       lowresCreated: 0,
+      thumbsCreated: 0,
       unpaired: [],
       failures: []
     })

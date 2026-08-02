@@ -1,13 +1,20 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cullUrl } from '@shared/protocol'
+import { thumbPathFor } from '@shared/thumbs'
 import type { PhotoWithFlags } from '@shared/library'
 import { useLibrary } from './store'
+import { gridWindow, scrollToIndex } from './virtual'
 
 const PICK_BADGE: Record<PhotoWithFlags['flags']['pick'], string | null> = {
   none: null,
   pick: '✓',
   reject: '✕'
 }
+
+/** Must match the CSS; the layout maths cannot read these back cheaply. */
+const MIN_CELL_WIDTH = 200
+const CELL_HEIGHT = 190
+const GAP = 16
 
 function Cell({
   photo,
@@ -18,28 +25,24 @@ function Cell({
   isFocused: boolean
   onFocus: () => void
 }): React.JSX.Element {
-  const ref = useRef<HTMLElement>(null)
-
-  useEffect(() => {
-    // Arrowing past the fold has to bring the cell with it.
-    if (isFocused) ref.current?.scrollIntoView({ block: 'nearest' })
-  }, [isFocused])
-
   const badge = PICK_BADGE[photo.flags.pick]
 
   return (
     <figure
-      ref={ref}
       className={`cell pick-${photo.flags.pick}${isFocused ? ' focused' : ''}`}
       onClick={onFocus}
     >
       {photo.missingAt ? (
         <div className="missing gone">file missing</div>
-      ) : photo.lowresPath ? (
-        // The proxy, not the full-res JPG — that is what JPG_lowres is for.
-        <img src={cullUrl(photo.lowresPath)} alt={photo.stem} loading="lazy" decoding="async" />
       ) : (
-        <div className="missing">no proxy</div>
+        // The grid-sized thumbnail, not the 1920px proxy: decoding a proxy per
+        // cell is what makes a large day stutter.
+        <img
+          src={cullUrl(thumbPathFor(photo.day, photo.stem))}
+          alt={photo.stem}
+          loading="lazy"
+          decoding="async"
+        />
       )}
 
       <figcaption>
@@ -60,29 +63,97 @@ function Cell({
 export function PhotoGrid(): React.JSX.Element {
   const { library, selectedDay, photos, focused, loadingPhotos, focus } = useLibrary()
 
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const [viewport, setViewport] = useState({ width: 0, height: 0 })
+  const [scrollTop, setScrollTop] = useState(0)
+
+  // Observe the scroller, not the window: the sidebar and the bars change the
+  // available width without the window ever resizing.
+  useLayoutEffect(() => {
+    const element = scrollerRef.current
+    if (!element) return
+
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) {
+        setViewport({ width: entry.contentRect.width, height: entry.contentRect.height })
+      }
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  const slice = gridWindow(photos.length, {
+    viewportWidth: viewport.width,
+    viewportHeight: viewport.height,
+    scrollTop,
+    minCellWidth: MIN_CELL_WIDTH,
+    cellHeight: CELL_HEIGHT,
+    gap: GAP
+  })
+
+  // Arrowing past the fold has to bring the focused cell with it. That cell may
+  // not be mounted, so this works from geometry rather than scrollIntoView.
+  useEffect(() => {
+    const element = scrollerRef.current
+    if (!element || focused < 0 || viewport.height === 0) return
+
+    const target = scrollToIndex(
+      focused,
+      {
+        viewportHeight: viewport.height,
+        scrollTop: element.scrollTop,
+        cellHeight: CELL_HEIGHT,
+        gap: GAP
+      },
+      slice.columns
+    )
+    if (target !== null) element.scrollTo({ top: target })
+  }, [focused, viewport.height, slice.columns])
+
+  let content: React.JSX.Element
   if (!library) {
-    return <p className="empty">Open a library to get started.</p>
-  }
-  if (!selectedDay) {
-    return <p className="empty">Nothing imported yet. Import a card to begin.</p>
-  }
-  if (loadingPhotos && photos.length === 0) {
-    return <p className="empty">Loading…</p>
-  }
-  if (photos.length === 0) {
-    return <p className="empty">No photos in {selectedDay}.</p>
+    content = <p className="empty">Open a library to get started.</p>
+  } else if (!selectedDay) {
+    content = <p className="empty">Nothing imported yet. Import a card to begin.</p>
+  } else if (loadingPhotos && photos.length === 0) {
+    content = <p className="empty">Loading…</p>
+  } else if (photos.length === 0) {
+    content = <p className="empty">No photos in {selectedDay}.</p>
+  } else {
+    content = (
+      // The spacer reserves the whole day so the scrollbar stays honest; only
+      // the visible slice is mounted inside it.
+      <div className="grid-spacer" style={{ height: `${slice.totalHeight}px` }}>
+        <div
+          className="grid"
+          style={{
+            transform: `translateY(${slice.offsetY}px)`,
+            gridTemplateColumns: `repeat(${slice.columns}, minmax(0, 1fr))`
+          }}
+        >
+          {photos.slice(slice.startIndex, slice.endIndex).map((photo, offset) => {
+            const index = slice.startIndex + offset
+            return (
+              <Cell
+                key={photo.id}
+                photo={photo}
+                isFocused={index === focused}
+                onFocus={() => focus(index)}
+              />
+            )
+          })}
+        </div>
+      </div>
+    )
   }
 
   return (
-    <div className="grid">
-      {photos.map((photo, index) => (
-        <Cell
-          key={photo.id}
-          photo={photo}
-          isFocused={index === focused}
-          onFocus={() => focus(index)}
-        />
-      ))}
+    <div
+      className="scroller"
+      ref={scrollerRef}
+      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+    >
+      {content}
     </div>
   )
 }

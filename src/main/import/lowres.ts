@@ -2,6 +2,8 @@ import { constants } from 'node:fs'
 import { access } from 'node:fs/promises'
 import sharp from 'sharp'
 
+import { THUMB_MAX_WIDTH } from '@shared/thumbs'
+
 /** Matches the script's `scale='min(1920,iw)':-1` — downscale only, never up. */
 export const LOWRES_MAX_WIDTH = 1920
 
@@ -56,4 +58,22 @@ export async function generateLowres(srcPath: string, destPath: string): Promise
     .toFile(destPath)
 
   return { created: true, width, height }
+}
+
+/**
+ * Writes a grid-sized thumbnail from the lowres proxy rather than the original.
+ * The proxy is already oriented and 1920px wide, so this is a cheap resize
+ * instead of a second full-size decode.
+ *
+ * Returns false when the thumbnail was already there.
+ */
+export async function generateThumb(lowresPath: string, destPath: string): Promise<boolean> {
+  if (await exists(destPath)) return false
+
+  await sharp(lowresPath)
+    .resize({ width: THUMB_MAX_WIDTH, withoutEnlargement: true })
+    .jpeg({ quality: 72 })
+    .toFile(destPath)
+
+  return true
 }
