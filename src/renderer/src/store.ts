@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { DaySummary, FlagPatch, PhotoWithFlags } from '@shared/library'
+import type { DaySummary, FlagPatch, PhotoFilter, PhotoWithFlags } from '@shared/library'
 import type { LibraryInfo } from '@shared/ipc'
 
 interface LibraryState {
@@ -7,6 +7,8 @@ interface LibraryState {
   days: DaySummary[]
   selectedDay: string | null
   photos: PhotoWithFlags[]
+  /** Survives day switches: narrowing to picks is a mode, not a per-day choice. */
+  filter: PhotoFilter
   /** Index into `photos`; -1 when the day is empty. */
   focused: number
   loadingPhotos: boolean
@@ -14,6 +16,7 @@ interface LibraryState {
 
   openLibrary: (root: string) => Promise<void>
   selectDay: (day: string) => Promise<void>
+  setFilter: (filter: PhotoFilter) => Promise<void>
   refresh: () => Promise<void>
 
   focus: (index: number) => void
@@ -37,11 +40,34 @@ function adjustPicks(days: DaySummary[], day: string, delta: number): DaySummary
   return days.map((entry) => (entry.day === day ? { ...entry, picks: entry.picks + delta } : entry))
 }
 
+type Set = (partial: Partial<LibraryState>) => void
+type Get = () => LibraryState
+
+/**
+ * Shared by selectDay, setFilter and refresh — all three load the same query
+ * and all three can be raced by a faster later one.
+ */
+async function load(set: Set, get: Get, day: string, filter: PhotoFilter): Promise<void> {
+  set({ loadingPhotos: true, error: null })
+  try {
+    const photos = await window.cull.listPhotos(day, filter)
+    // Discard a slow response whose day or filter has since been replaced.
+    if (get().selectedDay === day && get().filter === filter) {
+      set({ photos, focused: photos.length > 0 ? 0 : -1 })
+    }
+  } catch (cause) {
+    set({ error: message(cause) })
+  } finally {
+    set({ loadingPhotos: false })
+  }
+}
+
 export const useLibrary = create<LibraryState>((set, get) => ({
   library: null,
   days: [],
   selectedDay: null,
   photos: [],
+  filter: { kind: 'all' },
   focused: -1,
   loadingPhotos: false,
   error: null,
@@ -50,7 +76,16 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     set({ error: null })
     try {
       const library = await window.cull.openLibrary(root)
-      set({ library, days: library.days, selectedDay: null, photos: [], focused: -1 })
+      // A fresh library starts unfiltered, so an empty grid is never a leftover
+      // filter from the last one.
+      set({
+        library,
+        days: library.days,
+        selectedDay: null,
+        photos: [],
+        filter: { kind: 'all' },
+        focused: -1
+      })
 
       const first = library.days[0]
       if (first) await get().selectDay(first.day)
@@ -61,15 +96,13 @@ export const useLibrary = create<LibraryState>((set, get) => ({
 
   selectDay: async (day) => {
     set({ selectedDay: day, loadingPhotos: true, error: null })
-    try {
-      const photos = await window.cull.listPhotos(day)
-      // A slower earlier request must not overwrite a newer selection.
-      if (get().selectedDay === day) set({ photos, focused: photos.length > 0 ? 0 : -1 })
-    } catch (cause) {
-      set({ error: message(cause) })
-    } finally {
-      set({ loadingPhotos: false })
-    }
+    await load(set, get, day, get().filter)
+  },
+
+  setFilter: async (filter) => {
+    set({ filter })
+    const day = get().selectedDay
+    if (day) await load(set, get, day, filter)
   },
 
   refresh: async () => {
@@ -79,7 +112,10 @@ export const useLibrary = create<LibraryState>((set, get) => ({
       set({ days })
 
       const day = get().selectedDay ?? days[0]?.day
-      if (day) await get().selectDay(day)
+      if (day) {
+        set({ selectedDay: day })
+        await load(set, get, day, get().filter)
+      }
     } catch (cause) {
       set({ error: message(cause) })
     }
