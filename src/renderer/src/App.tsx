@@ -24,8 +24,14 @@ export function App(): React.JSX.Element {
     <div className="app">
       <header className="topbar">
         <span className="brand">Cull</span>
-        <button type="button" onClick={() => void chooseLibrary()}>
-          {library ? 'Change library' : 'Open library'}
+        {/* Also reachable from the import row; kept here because opening a
+            library to cull is not an import. */}
+        <button
+          type="button"
+          title={library ? 'Change library' : 'Open a library'}
+          onClick={() => void chooseLibrary()}
+        >
+          {library ? library.name : 'Open library'}
         </button>
         {selectedDay && <span className="path">{selectedDay}</span>}
         {photos.length > 0 && <KeyHints view="grid" />}
