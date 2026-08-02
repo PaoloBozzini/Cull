@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { existsSync, unlinkSync } from 'node:fs'
 import {
   cpSync,
   mkdirSync,
@@ -75,6 +76,23 @@ function picks(): PickedPhoto[] {
   }))
 }
 
+/**
+ * Whether the filesystem under `dir` is case-insensitive.
+ *
+ * This decides how much of the script's output we can match, so it is probed
+ * rather than assumed from the platform name: an APFS volume can be formatted
+ * either way.
+ */
+function isCaseInsensitive(dir: string): boolean {
+  const probe = join(dir, 'CaseProbe.tmp')
+  writeFileSync(probe, '')
+  try {
+    return existsSync(join(dir, 'caseprobe.tmp'))
+  } finally {
+    unlinkSync(probe)
+  }
+}
+
 /** Maps every file under a Selected/ tree to its contents. */
 function treeOf(selectedRoot: string): Record<string, string> {
   const out: Record<string, string> = {}
@@ -112,24 +130,95 @@ afterEach(() => {
   rmSync(base, { recursive: true, force: true })
 })
 
-describe('export against the original sync_selected.sh', () => {
-  it('produces an identical Selected/ tree', async () => {
-    execFileSync('bash', [SCRIPT, theirs], {
-      env: { ...process.env, LC_ALL: 'C' },
-      stdio: 'pipe'
-    })
+function runScript(): void {
+  execFileSync('bash', [SCRIPT, theirs], { env: { ...process.env, LC_ALL: 'C' }, stdio: 'pipe' })
+}
 
+function subtree(tree: Record<string, string>, prefix: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(tree).filter(([key]) => key.startsWith(prefix)))
+}
+
+describe('export against the original sync_selected.sh', () => {
+  /**
+   * The JPG side matches everywhere. The script selected keepers with a real
+   * glob (`+*.jpg`), and `nocaseglob` applies to globs, so it finds `.JPG` on
+   * any filesystem.
+   */
+  it('produces an identical JPG tree and an empty Edited', async () => {
+    runScript()
     await executeExport(buildExportPlan(picks()), ours, 'copy')
 
     const scriptTree = treeOf(join(theirs, 'Selected'))
     const ourTree = treeOf(join(ours, 'Selected'))
 
-    expect(Object.keys(ourTree).sort()).toEqual(Object.keys(scriptTree).sort())
-    expect(ourTree).toEqual(scriptTree)
+    expect(subtree(ourTree, 'JPG/')).toEqual(subtree(scriptTree, 'JPG/'))
+    expect(subtree(ourTree, 'Edited/')).toEqual(subtree(scriptTree, 'Edited/'))
+  })
+
+  /**
+   * The RAW side only matches on a case-insensitive filesystem, and that is a
+   * bug in the script rather than a difference of opinion.
+   *
+   * It located a RAW with `for cand in "$raw_dir/$stem".$ext` where `$ext`
+   * comes from the lowercase RAW_EXTS list. That word holds no glob
+   * metacharacters, so pathname expansion never runs and `nocaseglob` does
+   * nothing; `$cand` stays the literal lowercase pattern. `[[ -f ]]` then
+   * matches only because macOS volumes are case-insensitive.
+   *
+   * On a case-sensitive filesystem it finds nothing, and every RAW whose
+   * extension is uppercase is reported missing and never copied. Ours matches
+   * on the real filename, so it does not inherit that.
+   */
+  describe('the RAW side', () => {
+    it('matches the script exactly on a case-insensitive filesystem', async () => {
+      runScript()
+      await executeExport(buildExportPlan(picks()), ours, 'copy')
+
+      const scriptRaw = subtree(treeOf(join(theirs, 'Selected')), 'RAW/')
+      const ourRaw = subtree(treeOf(join(ours, 'Selected')), 'RAW/')
+
+      if (!isCaseInsensitive(base)) {
+        // Covered by the companion test below.
+        expect(Object.keys(ourRaw).length).toBeGreaterThan(Object.keys(scriptRaw).length)
+        return
+      }
+      expect(ourRaw).toEqual(scriptRaw)
+    })
+
+    it('recovers the RAWs the script drops on a case-sensitive filesystem', async () => {
+      runScript()
+      await executeExport(buildExportPlan(picks()), ours, 'copy')
+
+      const scriptRaw = subtree(treeOf(join(theirs, 'Selected')), 'RAW/')
+      const ourRaw = subtree(treeOf(join(ours, 'Selected')), 'RAW/')
+
+      // Whatever the script did find, we found too, with the same bytes.
+      for (const [name, contents] of Object.entries(scriptRaw)) {
+        expect(ourRaw[name]).toBe(contents)
+      }
+
+      if (isCaseInsensitive(base)) {
+        expect(Object.keys(ourRaw)).toHaveLength(Object.keys(scriptRaw).length)
+        return
+      }
+
+      // Only the RAWs that were already lowercase on disk survive the script.
+      expect(Object.keys(scriptRaw).sort()).toEqual(['RAW/', 'RAW/lower.nef'])
+      expect(Object.keys(ourRaw).sort()).toEqual([
+        'RAW/',
+        'RAW/A.arw',
+        'RAW/B.cr2',
+        'RAW/DSC_0001.nef',
+        'RAW/DSC_0001__2025-10-21.nef',
+        'RAW/NODATE.nef',
+        'RAW/OTHER.raf',
+        'RAW/lower.nef'
+      ])
+    })
   })
 
   it('reproduces the collision name the script chose', async () => {
-    execFileSync('bash', [SCRIPT, theirs], { env: { ...process.env, LC_ALL: 'C' }, stdio: 'pipe' })
+    runScript()
     await executeExport(buildExportPlan(picks()), ours, 'copy')
 
     const names = readdirSync(join(ours, 'Selected', 'JPG')).sort()
@@ -164,7 +253,7 @@ describe('export against the original sync_selected.sh', () => {
   })
 
   it('leaves the unpicked photo out of both trees', async () => {
-    execFileSync('bash', [SCRIPT, theirs], { env: { ...process.env, LC_ALL: 'C' }, stdio: 'pipe' })
+    runScript()
     await executeExport(buildExportPlan(picks()), ours, 'copy')
 
     expect(readdirSync(join(ours, 'Selected', 'JPG')).join()).not.toContain('DSC_0002')
