@@ -10,6 +10,7 @@ export interface PickedPhoto {
   rawPath: string | null
 }
 
+/** Operates on the POSIX, library-relative paths held in the database. */
 function baseName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1)
 }

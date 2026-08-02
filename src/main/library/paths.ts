@@ -30,6 +30,12 @@ export function resolveInLibrary(libraryRoot: string, relativePath: string): str
 /**
  * Inverse of {@link resolveInLibrary}: an absolute path becomes the relative
  * form stored in the database. Refuses paths outside the library.
+ *
+ * The invariant the rest of the codebase relies on: **every path stored in the
+ * database, and every path built as a string, is library-relative and uses
+ * POSIX separators.** Native separators only exist after `resolveInLibrary`,
+ * which is what hands a path to the filesystem. That is what lets a library
+ * created on macOS open on Windows.
  */
 export function toLibraryRelative(libraryRoot: string, absolutePath: string): string {
   const root = resolve(libraryRoot)

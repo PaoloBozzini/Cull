@@ -47,6 +47,27 @@ describe('toLibraryRelative', () => {
   })
 })
 
+/**
+ * A library must open on a different platform than it was made on, which only
+ * holds if stored paths never carry a native separator.
+ */
+describe('paths stored in the database', () => {
+  it('never contain a backslash, whatever the platform', () => {
+    const relative = toLibraryRelative(ROOT, `${ROOT}/2025-10-20/RAW/DSC_1234.NEF`)
+    expect(relative).not.toContain('\\')
+    expect(relative).toBe('2025-10-20/RAW/DSC_1234.NEF')
+  })
+
+  it('are accepted back with POSIX separators', () => {
+    expect(resolveInLibrary(ROOT, '2025-10-20/JPG/A.jpg')).toBe(`${ROOT}/2025-10-20/JPG/A.jpg`)
+  })
+
+  it('round-trip through both directions unchanged', () => {
+    const stored = '2025-10-20/JPG_lowres/DSC_1234_lowres.jpg'
+    expect(toLibraryRelative(ROOT, resolveInLibrary(ROOT, stored))).toBe(stored)
+  })
+})
+
 describe('databasePath', () => {
   it('sits in .cull inside the library', () => {
     expect(databasePath(ROOT)).toBe('/photos/Norvegia/.cull/cull.db')
