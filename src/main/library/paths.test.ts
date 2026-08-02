@@ -63,8 +63,11 @@ describe('paths stored in the database', () => {
     expect(relative).toBe('2025-10-20/RAW/DSC_1234.NEF')
   })
 
+  // Stored POSIX in, native path out — that conversion is the whole point.
   it('are accepted back with POSIX separators', () => {
-    expect(resolveInLibrary(ROOT, '2025-10-20/JPG/A.jpg')).toBe(`${ROOT}/2025-10-20/JPG/A.jpg`)
+    expect(resolveInLibrary(ROOT, '2025-10-20/JPG/A.jpg')).toBe(
+      join(ROOT, '2025-10-20', 'JPG', 'A.jpg')
+    )
   })
 
   it('round-trip through both directions unchanged', () => {
