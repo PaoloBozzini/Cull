@@ -636,3 +636,51 @@ figcaption {
   flex-wrap: nowrap;
   overflow: hidden;
 }
+
+/* --- import row --- */
+
+.import-row {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/*
+ * Source and destination read as one operation, in the order files travel.
+ * They used to sit in different parts of the window.
+ */
+.end {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.end-label {
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.end button {
+  overflow: hidden;
+  max-width: 18rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.arrow {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.modes {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.reason {
+  color: #b98a3a;
+}
