@@ -2,11 +2,12 @@ import { mkdir, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { exiftool } from 'exiftool-vendored'
 import { JPG_EXTENSIONS, type ImportFailure } from '@shared/import'
+import { THUMBS_DIR } from '@shared/thumbs'
 import type { LibraryHandle } from '../library'
 import { resolveInLibrary } from '../library/paths'
 import { extractExif } from './exif-subset'
 import type { TagReader } from './exif'
-import { generateLowres } from './lowres'
+import { generateLowres, generateThumb } from './lowres'
 import { findRawFor } from './pairing'
 
 const JPG_EXTS = new Set<string>(JPG_EXTENSIONS)
@@ -16,6 +17,8 @@ export interface RegistrationResult {
   registered: number
   /** Proxies actually generated; an existing one is left alone. */
   lowresCreated: number
+  /** Grid thumbnails generated. */
+  thumbsCreated: number
   /** JPG filenames with no matching RAW in the same day. */
   unpaired: string[]
   failures: ImportFailure[]
@@ -53,15 +56,19 @@ export async function registerDay(
 
   const jpgFiles = (await readDirOrEmpty(jpgDir)).filter(isJpg).sort()
   if (jpgFiles.length === 0) {
-    return { registered: 0, lowresCreated: 0, unpaired: [], failures: [] }
+    return { registered: 0, lowresCreated: 0, thumbsCreated: 0, unpaired: [], failures: [] }
   }
 
   await mkdir(lowresDir, { recursive: true })
 
   const rawFiles = await readDirOrEmpty(rawDir)
+  const thumbDir = resolveInLibrary(library.root, join(THUMBS_DIR, day))
+  await mkdir(thumbDir, { recursive: true })
+
   const result: RegistrationResult = {
     registered: 0,
     lowresCreated: 0,
+    thumbsCreated: 0,
     unpaired: [],
     failures: []
   }
@@ -76,6 +83,11 @@ export async function registerDay(
       const lowresName = `${stem}_lowres.jpg`
       const lowres = await generateLowres(join(jpgDir, fileName), join(lowresDir, lowresName))
       if (lowres.created) result.lowresCreated += 1
+
+      // From the proxy, not the original — it is already oriented and small.
+      if (await generateThumb(join(lowresDir, lowresName), join(thumbDir, `${stem}.jpg`))) {
+        result.thumbsCreated += 1
+      }
 
       const tags = await tool.read(join(jpgDir, fileName)).catch(() => ({}))
 
@@ -110,6 +122,7 @@ export async function registerDays(
   const total: RegistrationResult = {
     registered: 0,
     lowresCreated: 0,
+    thumbsCreated: 0,
     unpaired: [],
     failures: []
   }
@@ -118,6 +131,7 @@ export async function registerDays(
     const result = await registerDay(library, day, tool)
     total.registered += result.registered
     total.lowresCreated += result.lowresCreated
+    total.thumbsCreated += result.thumbsCreated
     total.unpaired.push(...result.unpaired)
     total.failures.push(...result.failures)
   }
