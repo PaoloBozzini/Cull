@@ -7,7 +7,7 @@ import { useLibrary } from './store'
  * be — the whole point is not having to click a photo before flagging it.
  */
 export function useCullKeys(): void {
-  const { moveFocus, applyFlags } = useLibrary()
+  const { moveFocus, applyFlags, toggleView, exitLoupe, toggleZoom } = useLibrary()
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
@@ -20,11 +20,26 @@ export function useCullKeys(): void {
       if (!action) return
 
       event.preventDefault()
-      if (action.kind === 'move') moveFocus(action.delta)
-      else void applyFlags(action.patch)
+      switch (action.kind) {
+        case 'move':
+          moveFocus(action.delta)
+          break
+        case 'toggleView':
+          toggleView()
+          break
+        case 'exitLoupe':
+          exitLoupe()
+          break
+        case 'toggleZoom':
+          toggleZoom()
+          break
+        case 'flags':
+          void applyFlags(action.patch)
+          break
+      }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [moveFocus, applyFlags])
+  }, [moveFocus, applyFlags, toggleView, exitLoupe, toggleZoom])
 }

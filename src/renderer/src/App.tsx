@@ -2,12 +2,13 @@ import { DaysSidebar } from './DaysSidebar'
 import { ExportPanel } from './ExportPanel'
 import { FilterBar } from './FilterBar'
 import { ImportPanel } from './ImportPanel'
+import { Loupe } from './Loupe'
 import { PhotoGrid } from './PhotoGrid'
 import { useLibrary } from './store'
 import { useCullKeys } from './useCullKeys'
 
 export function App(): React.JSX.Element {
-  const { library, selectedDay, photos, error, openLibrary } = useLibrary()
+  const { library, selectedDay, photos, error, view, openLibrary } = useLibrary()
 
   useCullKeys()
 
@@ -26,6 +27,14 @@ export function App(): React.JSX.Element {
         {selectedDay && <span className="path">{selectedDay}</span>}
         {photos.length > 0 && (
           <span className="keys">
+            <span>
+              <kbd>Enter</kbd> {view === 'loupe' ? 'grid' : 'loupe'}
+            </span>
+            {view === 'loupe' && (
+              <span>
+                <kbd>Z</kbd> fit/1:1
+              </span>
+            )}
             <span>
               <kbd>←</kbd> <kbd>→</kbd> move
             </span>
@@ -54,6 +63,8 @@ export function App(): React.JSX.Element {
           <PhotoGrid />
         </main>
       </div>
+
+      <Loupe />
 
       <footer className="bottombar">
         <ImportPanel />

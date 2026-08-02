@@ -11,6 +11,9 @@ interface LibraryState {
   filter: PhotoFilter
   /** Index into `photos`; -1 when the day is empty. */
   focused: number
+  view: 'grid' | 'loupe'
+  /** Fit the window, or one image pixel per device pixel. */
+  zoom: 'fit' | 'actual'
   loadingPhotos: boolean
   error: string | null
 
@@ -21,6 +24,10 @@ interface LibraryState {
 
   focus: (index: number) => void
   moveFocus: (delta: number) => void
+  toggleView: () => void
+  exitLoupe: () => void
+  toggleZoom: () => void
+  setZoom: (zoom: 'fit' | 'actual') => void
   /** Applies a flag change to the focused photo. */
   applyFlags: (patch: FlagPatch) => Promise<void>
 }
@@ -69,6 +76,8 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   photos: [],
   filter: { kind: 'all' },
   focused: -1,
+  view: 'grid',
+  zoom: 'fit',
   loadingPhotos: false,
   error: null,
 
@@ -122,6 +131,16 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   },
 
   focus: (index) => set({ focused: clamp(index, get().photos.length) }),
+
+  // Leaving the loupe resets the zoom, so the next photo opens fitted rather
+  // than parked wherever the last pan left it.
+  toggleView: () => set(get().view === 'loupe' ? { view: 'grid', zoom: 'fit' } : { view: 'loupe' }),
+
+  exitLoupe: () => set({ view: 'grid', zoom: 'fit' }),
+
+  toggleZoom: () => set({ zoom: get().zoom === 'fit' ? 'actual' : 'fit' }),
+
+  setZoom: (zoom) => set({ zoom }),
 
   moveFocus: (delta) => set({ focused: clamp(get().focused + delta, get().photos.length) }),
 

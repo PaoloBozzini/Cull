@@ -47,12 +47,23 @@ describe('actionForKey', () => {
     })
   })
 
+  describe('view and zoom', () => {
+    it('Enter toggles grid and loupe', () => {
+      expect(actionForKey('Enter')).toEqual({ kind: 'toggleView' })
+    })
+
+    it('Escape leaves the loupe', () => {
+      expect(actionForKey('Escape')).toEqual({ kind: 'exitLoupe' })
+    })
+
+    it.each(['z', 'Z'])('%s toggles fit and 1:1', (key) => {
+      expect(actionForKey(key)).toEqual({ kind: 'toggleZoom' })
+    })
+  })
+
   describe('keys that do nothing', () => {
-    it.each(['a', 'Escape', 'Tab', 'Shift', 'Enter', 'ArrowUp', 'ArrowDown', '9'])(
-      '%s is unmapped',
-      (key) => {
-        expect(actionForKey(key)).toBe(null)
-      }
-    )
+    it.each(['a', 'Tab', 'Shift', 'ArrowUp', 'ArrowDown', '9'])('%s is unmapped', (key) => {
+      expect(actionForKey(key)).toBe(null)
+    })
   })
 })
