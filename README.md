@@ -101,9 +101,14 @@ download the artifact for your platform.
 git clone https://github.com/PaoloBozzini/Cull.git
 cd Cull
 npm install
-npm run build:mac                  # -> release/Cull-<version>-arm64.dmg
-npx electron-builder --win         # or --linux
+npm run build:mac      # -> release/Cull-<version>-arm64.dmg
+npm run build:win      # -> release/Cull-<version>-x64.exe
+npm run build:linux    # -> release/Cull-<version>-x64.AppImage
 ```
+
+Each installer is built on its own platform — cross-building a Windows installer from a
+Mac needs wine, and the native modules want to be rebuilt against the real toolchain
+anyway. That is why CI runs a three-OS matrix.
 
 macOS builds are **arm64 only** and **unsigned** — there is no Developer ID, so signing
 is skipped rather than half-done. Gatekeeper will refuse the first launch. Right-click
