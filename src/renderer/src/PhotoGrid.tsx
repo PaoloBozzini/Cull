@@ -19,11 +19,13 @@ const GAP = 16
 function Cell({
   photo,
   isFocused,
-  onFocus
+  onFocus,
+  onOpen
 }: {
   photo: PhotoWithFlags
   isFocused: boolean
   onFocus: () => void
+  onOpen: () => void
 }): React.JSX.Element {
   const badge = PICK_BADGE[photo.flags.pick]
 
@@ -31,6 +33,9 @@ function Cell({
     <figure
       className={`cell pick-${photo.flags.pick}${isFocused ? ' focused' : ''}`}
       onClick={onFocus}
+      // Single click only moves focus, because that is what the flag keys act
+      // on and moving without opening is a real thing to want.
+      onDoubleClick={onOpen}
     >
       {photo.missingAt ? (
         <div className="missing gone">file missing</div>
@@ -62,7 +67,7 @@ function Cell({
 }
 
 export function PhotoGrid(): React.JSX.Element {
-  const { library, selectedDay, photos, focused, loadingPhotos, focus } = useLibrary()
+  const { library, selectedDay, photos, focused, loadingPhotos, focus, toggleView } = useLibrary()
 
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
@@ -140,6 +145,10 @@ export function PhotoGrid(): React.JSX.Element {
                 photo={photo}
                 isFocused={index === focused}
                 onFocus={() => focus(index)}
+                onOpen={() => {
+                  focus(index)
+                  toggleView()
+                }}
               />
             )
           })}

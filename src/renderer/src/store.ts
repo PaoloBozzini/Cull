@@ -25,6 +25,7 @@ interface LibraryState {
   activeSide: 'a' | 'b'
   showExif: boolean
   showHistogram: boolean
+  showHints: boolean
   /** Fit the window, or one image pixel per device pixel. */
   zoom: 'fit' | 'actual'
   loadingPhotos: boolean
@@ -45,6 +46,7 @@ interface LibraryState {
   toggleCompare: () => void
   toggleExif: () => void
   toggleHistogram: () => void
+  toggleHints: () => void
   swapSide: () => void
   /** Sets a colour, or clears it when it is already that colour. */
   applyColor: (color: ColorLabel) => Promise<void>
@@ -57,11 +59,12 @@ interface LibraryState {
  * localStorage rather than in the library's database — they should follow the
  * person, not the folder.
  */
-function readPreference(key: string): boolean {
+function readPreference(key: string, fallback = false): boolean {
   try {
-    return window.localStorage.getItem(key) === 'true'
+    const stored = window.localStorage.getItem(key)
+    return stored === null ? fallback : stored === 'true'
   } catch {
-    return false
+    return fallback
   }
 }
 
@@ -124,6 +127,9 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   activeSide: 'b',
   showExif: readPreference('cull.showExif'),
   showHistogram: readPreference('cull.showHistogram'),
+  // On by default: hints are for the first week, so they have to be there
+  // before anyone knows a key exists to turn them off.
+  showHints: readPreference('cull.showHints', true),
   loadingPhotos: false,
   error: null,
 
@@ -216,6 +222,12 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     const next = !get().showExif
     writePreference('cull.showExif', next)
     set({ showExif: next })
+  },
+
+  toggleHints: () => {
+    const next = !get().showHints
+    writePreference('cull.showHints', next)
+    set({ showHints: next })
   },
 
   toggleHistogram: () => {

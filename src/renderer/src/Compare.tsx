@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { cullUrl } from '@shared/protocol'
 import type { PhotoWithFlags } from '@shared/library'
+import { KeyHints } from './KeyHints'
 import { useLibrary } from './store'
 
 /**
@@ -99,6 +100,10 @@ export function Compare(): React.JSX.Element | null {
     >
       <Side photo={a} active={activeSide === 'a'} label="A" zoom={zoom} pan={pan} />
       <Side photo={b} active={activeSide === 'b'} label="B" zoom={zoom} pan={pan} />
+
+      <div className="hint-strip compare-hints">
+        <KeyHints view="compare" />
+      </div>
     </div>
   )
 }
