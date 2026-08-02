@@ -1,6 +1,11 @@
 import type { FlagPatch } from '@shared/library'
 
-export type CullAction = { kind: 'move'; delta: number } | { kind: 'flags'; patch: FlagPatch }
+export type CullAction =
+  | { kind: 'move'; delta: number }
+  | { kind: 'flags'; patch: FlagPatch }
+  | { kind: 'toggleView' }
+  | { kind: 'exitLoupe' }
+  | { kind: 'toggleZoom' }
 
 /**
  * Photo Mechanic / Lightroom muscle memory:
@@ -11,8 +16,11 @@ export type CullAction = { kind: 'move'; delta: number } | { kind: 'flags'; patc
  *   U or 0          clear the flag
  *   1-5             rating
  *
- * Pure, so the mapping can be tested without a DOM. `Enter` (grid <-> loupe)
- * arrives with the loupe in #7.
+ *   Enter           grid <-> loupe
+ *   Z               fit <-> 1:1
+ *   Escape          back to the grid
+ *
+ * Pure, so the mapping can be tested without a DOM.
  */
 export function actionForKey(key: string): CullAction | null {
   switch (key) {
@@ -34,6 +42,14 @@ export function actionForKey(key: string): CullAction | null {
     case 'U':
     case '0':
       return { kind: 'flags', patch: { pick: 'none' } }
+
+    case 'Enter':
+      return { kind: 'toggleView' }
+    case 'Escape':
+      return { kind: 'exitLoupe' }
+    case 'z':
+    case 'Z':
+      return { kind: 'toggleZoom' }
 
     case '1':
     case '2':
