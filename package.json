@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "Keyboard-driven photo import, culling and export for RAW+JPG shooters",
   "author": "Paolo Bozzini",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": true,
   "main": "./out/main/index.js",
   "scripts": {

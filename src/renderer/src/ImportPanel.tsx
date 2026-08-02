@@ -81,11 +81,9 @@ export function ImportPanel(): React.JSX.Element {
             {source ? shorten(source) : 'Choose folder…'}
           </button>
         </label>
-
         <span className="arrow" aria-hidden="true">
           →
         </span>
-
         <label className="end">
           <span className="end-label">Library</span>
           <button
@@ -97,7 +95,6 @@ export function ImportPanel(): React.JSX.Element {
             {library ? library.name : 'Open library…'}
           </button>
         </label>
-
         <span className="modes">
           {(['copy', 'move'] as const).map((option) => (
             <label key={option}>
@@ -112,11 +109,9 @@ export function ImportPanel(): React.JSX.Element {
             </label>
           ))}
         </span>
-
         <button type="button" onClick={() => void run()} disabled={blocker !== null}>
           {running ? 'Importing…' : 'Import'}
         </button>
-
         {reason && <span className="path reason">{reason}</span>}
       </div>
 

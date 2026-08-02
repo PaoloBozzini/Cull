@@ -7,6 +7,7 @@ import type {
   PhotoWithFlags
 } from '@shared/library'
 import type { LibraryInfo } from '@shared/ipc'
+import type { ExportPlan, ExportSummary } from '@shared/export'
 import type { RescanSummary } from '@shared/rescan'
 
 interface LibraryState {
@@ -26,6 +27,13 @@ interface LibraryState {
   showExif: boolean
   showHistogram: boolean
   showHints: boolean
+
+  /** Results of the library-wide actions, shown in the status strip. */
+  rescanSummary: RescanSummary | null
+  exportPlan: ExportPlan | null
+  exportSummary: ExportSummary | null
+  /** A library-wide action is running; the triggers disable while it is. */
+  busy: boolean
   /** Fit the window, or one image pixel per device pixel. */
   zoom: 'fit' | 'actual'
   loadingPhotos: boolean
@@ -35,7 +43,10 @@ interface LibraryState {
   selectDay: (day: string) => Promise<void>
   setFilter: (filter: PhotoFilter) => Promise<void>
   refresh: () => Promise<void>
-  rescan: () => Promise<RescanSummary | null>
+  rescan: () => Promise<void>
+  planExport: () => Promise<void>
+  runExport: () => Promise<void>
+  dismissStatus: () => void
 
   focus: (index: number) => void
   moveFocus: (delta: number) => void
@@ -130,6 +141,10 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   // On by default: hints are for the first week, so they have to be there
   // before anyone knows a key exists to turn them off.
   showHints: readPreference('cull.showHints', true),
+  rescanSummary: null,
+  exportPlan: null,
+  exportSummary: null,
+  busy: false,
   loadingPhotos: false,
   error: null,
 
@@ -145,7 +160,10 @@ export const useLibrary = create<LibraryState>((set, get) => ({
         selectedDay: null,
         photos: [],
         filter: { kind: 'all' },
-        focused: -1
+        focused: -1,
+        rescanSummary: null,
+        exportPlan: null,
+        exportSummary: null
       })
 
       const first = library.days[0]
@@ -183,16 +201,47 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   },
 
   rescan: async () => {
-    if (!get().library) return null
+    if (!get().library) return
+    set({ busy: true, error: null, exportPlan: null, exportSummary: null })
     try {
-      const summary = await window.cull.rescanLibrary()
+      const rescanSummary = await window.cull.rescanLibrary()
+      set({ rescanSummary })
       await get().refresh()
-      return summary
     } catch (cause) {
       set({ error: message(cause) })
-      return null
+    } finally {
+      set({ busy: false })
     }
   },
+
+  planExport: async () => {
+    if (!get().library) return
+    set({ busy: true, error: null, rescanSummary: null, exportSummary: null })
+    try {
+      set({ exportPlan: await window.cull.planExport() })
+    } catch (cause) {
+      set({ error: message(cause) })
+    } finally {
+      set({ busy: false })
+    }
+  },
+
+  runExport: async () => {
+    if (!get().library) return
+    set({ busy: true, error: null })
+    try {
+      const exportSummary = await window.cull.runExport('copy')
+      // null means a move was not confirmed.
+      if (exportSummary) set({ exportSummary, exportPlan: null })
+    } catch (cause) {
+      set({ error: message(cause) })
+    } finally {
+      set({ busy: false })
+    }
+  },
+
+  dismissStatus: () =>
+    set({ rescanSummary: null, exportPlan: null, exportSummary: null, error: null }),
 
   focus: (index) => set({ focused: clamp(index, get().photos.length) }),
 

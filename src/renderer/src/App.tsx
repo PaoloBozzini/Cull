@@ -1,7 +1,8 @@
 import { DaysSidebar } from './DaysSidebar'
 import { Compare } from './Compare'
-import { ExportPanel } from './ExportPanel'
 import { KeyHints } from './KeyHints'
+import { LibraryActions } from './LibraryActions'
+import { LibraryStatus } from './LibraryStatus'
 import { FilterBar } from './FilterBar'
 import { ImportPanel } from './ImportPanel'
 import { Loupe } from './Loupe'
@@ -11,7 +12,7 @@ import { useLibrary } from './store'
 import { useCullKeys } from './useCullKeys'
 
 export function App(): React.JSX.Element {
-  const { library, selectedDay, photos, error, openLibrary } = useLibrary()
+  const { library, selectedDay, photos, openLibrary } = useLibrary()
 
   useCullKeys()
 
@@ -33,11 +34,12 @@ export function App(): React.JSX.Element {
         >
           {library ? library.name : 'Open library'}
         </button>
+        <LibraryActions />
         {selectedDay && <span className="path">{selectedDay}</span>}
         {photos.length > 0 && <KeyHints view="grid" />}
       </header>
 
-      {error && <p className="error topbar-error">{error}</p>}
+      <LibraryStatus />
 
       <div className="body">
         <DaysSidebar />
@@ -53,7 +55,6 @@ export function App(): React.JSX.Element {
 
       <footer className="bottombar">
         <ImportPanel />
-        <ExportPanel />
       </footer>
     </div>
   )
