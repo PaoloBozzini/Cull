@@ -1,4 +1,4 @@
-import type { FlagPatch } from '@shared/library'
+import { COLOR_LABELS, type ColorLabel, type FlagPatch } from '@shared/library'
 
 export type CullAction =
   | { kind: 'move'; delta: number }
@@ -6,6 +6,9 @@ export type CullAction =
   | { kind: 'toggleView' }
   | { kind: 'exitLoupe' }
   | { kind: 'toggleZoom' }
+  | { kind: 'color'; color: ColorLabel }
+  | { kind: 'toggleCompare' }
+  | { kind: 'swapSide' }
 
 /**
  * Photo Mechanic / Lightroom muscle memory:
@@ -18,6 +21,9 @@ export type CullAction =
  *
  *   Enter           grid <-> loupe
  *   Z               fit <-> 1:1
+ *   6-9             colour label, pressing the same one again clears it
+ *   C               2-up compare
+ *   Tab             swap which side of a compare the keys apply to
  *   Escape          back to the grid
  *
  * Pure, so the mapping can be tested without a DOM.
@@ -50,6 +56,20 @@ export function actionForKey(key: string): CullAction | null {
     case 'z':
     case 'Z':
       return { kind: 'toggleZoom' }
+
+    case '6':
+    case '7':
+    case '8':
+    case '9': {
+      const color = COLOR_LABELS[Number(key) - 6]
+      return color ? { kind: 'color', color } : null
+    }
+
+    case 'c':
+    case 'C':
+      return { kind: 'toggleCompare' }
+    case 'Tab':
+      return { kind: 'swapSide' }
 
     case '1':
     case '2':

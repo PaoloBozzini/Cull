@@ -1,4 +1,4 @@
-import { RATING_THRESHOLDS, SIMPLE_FILTERS, countLabel, sameFilter } from './filters'
+import { FILTER_COLORS, RATING_THRESHOLDS, SIMPLE_FILTERS, countLabel, sameFilter } from './filters'
 import { useLibrary } from './store'
 
 export function FilterBar(): React.JSX.Element | null {
@@ -32,6 +32,21 @@ export function FilterBar(): React.JSX.Element | null {
           onClick={() => void setFilter({ kind: 'rating', min })}
         >
           ★{min}+
+        </button>
+      ))}
+
+      <span className="sep" />
+
+      {FILTER_COLORS.map((color) => (
+        <button
+          key={color}
+          type="button"
+          title={`Colour label: ${color}`}
+          aria-label={`Colour label: ${color}`}
+          className={sameFilter(filter, { kind: 'color', color }) ? 'chip active' : 'chip'}
+          onClick={() => void setFilter({ kind: 'color', color })}
+        >
+          <span className={`swatch ${color}`} />
         </button>
       ))}
 

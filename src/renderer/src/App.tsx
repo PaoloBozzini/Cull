@@ -1,4 +1,5 @@
 import { DaysSidebar } from './DaysSidebar'
+import { Compare } from './Compare'
 import { ExportPanel } from './ExportPanel'
 import { FilterBar } from './FilterBar'
 import { ImportPanel } from './ImportPanel'
@@ -50,6 +51,12 @@ export function App(): React.JSX.Element {
             <span>
               <kbd>1</kbd>–<kbd>5</kbd> rate
             </span>
+            <span>
+              <kbd>6</kbd>–<kbd>9</kbd> colour
+            </span>
+            <span>
+              <kbd>C</kbd> compare
+            </span>
           </span>
         )}
       </header>
@@ -65,6 +72,7 @@ export function App(): React.JSX.Element {
       </div>
 
       <Loupe />
+      <Compare />
 
       <footer className="bottombar">
         <ImportPanel />

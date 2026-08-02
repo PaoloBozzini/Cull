@@ -59,18 +59,22 @@ const PHOTO_COLUMNS = `
   f.pick, f.rating, f.color, f.updated_at
 `
 
-function filterClause(filter: PhotoFilter): { sql: string; min: number } {
+function filterClause(filter: PhotoFilter): { sql: string; min: number; color: string | null } {
+  const base = { min: 0, color: null }
   switch (filter.kind) {
     case 'all':
-      return { sql: '1 = 1', min: 0 }
+      return { ...base, sql: '1 = 1' }
     case 'picks':
-      return { sql: "f.pick = 'pick'", min: 0 }
+      return { ...base, sql: "f.pick = 'pick'" }
     case 'rejects':
-      return { sql: "f.pick = 'reject'", min: 0 }
+      return { ...base, sql: "f.pick = 'reject'" }
+    // Unflagged means untouched: no pick, no rating, no colour.
     case 'unflagged':
-      return { sql: "f.pick = 'none' AND f.rating = 0", min: 0 }
+      return { ...base, sql: "f.pick = 'none' AND f.rating = 0 AND f.color IS NULL" }
     case 'rating':
-      return { sql: 'f.rating >= @min', min: filter.min }
+      return { ...base, sql: 'f.rating >= @min', min: filter.min }
+    case 'color':
+      return { ...base, sql: 'f.color = @color', color: filter.color }
   }
 }
 
@@ -197,7 +201,7 @@ export function openLibrary(libraryRoot: string): LibraryHandle {
     },
 
     listPhotos: (day, filter = { kind: 'all' }) => {
-      const { sql, min } = filterClause(filter)
+      const { sql, min, color } = filterClause(filter)
       const rows = db
         .prepare(
           `SELECT ${PHOTO_COLUMNS}
@@ -205,7 +209,7 @@ export function openLibrary(libraryRoot: string): LibraryHandle {
            WHERE p.day = @day AND (${sql})
            ORDER BY p.stem`
         )
-        .all({ day, min }) as PhotoRow[]
+        .all({ day, min, color }) as PhotoRow[]
       return rows.map(toPhotoWithFlags)
     },
 

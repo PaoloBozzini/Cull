@@ -1,4 +1,4 @@
-import type { PhotoFilter } from '@shared/library'
+import { COLOR_LABELS, type PhotoFilter } from '@shared/library'
 
 export interface FilterChoice {
   label: string
@@ -13,11 +13,13 @@ export const SIMPLE_FILTERS: FilterChoice[] = [
 ]
 
 export const RATING_THRESHOLDS = [1, 2, 3, 4, 5] as const
+export const FILTER_COLORS = COLOR_LABELS
 
 /** Two filters are the same choice, so the right chip lights up. */
 export function sameFilter(a: PhotoFilter, b: PhotoFilter): boolean {
   if (a.kind !== b.kind) return false
   if (a.kind === 'rating' && b.kind === 'rating') return a.min === b.min
+  if (a.kind === 'color' && b.kind === 'color') return a.color === b.color
   return true
 }
 
