@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { cullUrl } from '@shared/protocol'
 import type { PhotoExif } from '@shared/library'
 import { createImageCache } from './imageCache'
+import { KeyHints } from './KeyHints'
 import { useLibrary } from './store'
 
 /** One cache for the session, so arrowing back and forth stays warm. */
@@ -124,6 +125,10 @@ export function Loupe(): React.JSX.Element | null {
             : undefined
         }
       />
+
+      <div className="hint-strip">
+        <KeyHints view="loupe" />
+      </div>
 
       <div className="loupe-bar">
         <span className="stem">{photo.stem}</span>

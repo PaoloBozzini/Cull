@@ -578,3 +578,61 @@ figcaption {
   border-top: 1px solid var(--line);
   font-size: 0.6875rem;
 }
+
+/* --- keyboard hints --- */
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: baseline;
+  color: var(--muted);
+  font-size: 0.6875rem;
+}
+
+.hint-dismiss {
+  padding: 0 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+.hint-dismiss:hover {
+  background: transparent;
+  color: var(--text);
+}
+
+/*
+ * A strip of its own above the info bar, so a long EXIF line and the hints
+ * never compete for the same row.
+ */
+.hint-strip {
+  position: absolute;
+  right: 0;
+  bottom: 2.25rem;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0.375rem 1rem;
+  background: linear-gradient(to top, rgb(10 10 10 / 80%), transparent);
+  pointer-events: none;
+}
+
+.hint-strip .keys {
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.compare-hints {
+  bottom: 0;
+  z-index: 1;
+  background: rgb(10 10 10 / 85%);
+}
+
+/* The grid legend lives in the topbar and must not wrap it. */
+.topbar .keys {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}

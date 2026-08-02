@@ -17,7 +17,8 @@ export function useCullKeys(): void {
     toggleCompare,
     swapSide,
     toggleExif,
-    toggleHistogram
+    toggleHistogram,
+    toggleHints
   } = useLibrary()
 
   useEffect(() => {
@@ -59,6 +60,9 @@ export function useCullKeys(): void {
         case 'toggleHistogram':
           toggleHistogram()
           break
+        case 'toggleHints':
+          toggleHints()
+          break
         case 'flags':
           void applyFlags(action.patch)
           break
@@ -77,6 +81,7 @@ export function useCullKeys(): void {
     toggleCompare,
     swapSide,
     toggleExif,
-    toggleHistogram
+    toggleHistogram,
+    toggleHints
   ])
 }
