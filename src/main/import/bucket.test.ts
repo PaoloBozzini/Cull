@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { UNKNOWN_DAY } from '@shared/library'
 import { toDayBucket } from './bucket'
 
+/**
+ * Encodes reference/organize_photos.sh:12-23 —
+ *   exiftool -DateTimeOriginal -d "%Y-%m-%d", and the empty -> "sconosciuta"
+ *   fallback.
+ */
+
 describe('toDayBucket', () => {
   it('formats a parsed EXIF datetime as YYYY-MM-DD', () => {
     expect(toDayBucket(ExifDateTime.fromExifStrict('2025:10:20 14:03:11'))).toBe('2025-10-20')
@@ -36,6 +42,22 @@ describe('toDayBucket', () => {
       ['garbage', 'not a date'],
       ['a number', 20251020]
     ])('for %s', (_label, value) => {
+      expect(toDayBucket(value)).toBe(UNKNOWN_DAY)
+    })
+  })
+
+  /**
+   * exiftool can hand back a parsed value whose fields are still nonsense, and
+   * a month of 13 would otherwise format straight into a day bucket.
+   */
+  describe('a parsed datetime holding an impossible date', () => {
+    it.each([
+      ['month 13', new ExifDateTime(2025, 13, 20, 12, 0, 0)],
+      ['month 0', new ExifDateTime(2025, 0, 20, 12, 0, 0)],
+      ['day 32', new ExifDateTime(2025, 10, 32, 12, 0, 0)],
+      ['day 0', new ExifDateTime(2025, 10, 0, 12, 0, 0)],
+      ['year 0', new ExifDateTime(0, 10, 20, 12, 0, 0)]
+    ])('rejects %s', (_label, value) => {
       expect(toDayBucket(value)).toBe(UNKNOWN_DAY)
     })
   })

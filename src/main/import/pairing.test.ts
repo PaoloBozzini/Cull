@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { findRawFor } from './pairing'
 
+/**
+ * Encodes reference/sync_selected.sh:74-80 — the RAW lookup, which ran under
+ * `shopt -s nullglob nocaseglob` (line 39) and tried RAW_EXTS in order (line 30).
+ */
+
 describe('findRawFor', () => {
   it('matches a RAW with the same stem', () => {
     expect(findRawFor('DSC_1234', ['DSC_1234.NEF', 'DSC_9999.NEF'])).toBe('DSC_1234.NEF')
@@ -28,6 +33,10 @@ describe('findRawFor', () => {
 
   it('does not match a stem that merely starts the same', () => {
     expect(findRawFor('DSC_1234', ['DSC_12345.NEF'])).toBe(null)
+  })
+
+  it('ignores an extensionless entry in the RAW directory', () => {
+    expect(findRawFor('DSC_1234', ['DSC_1234', 'README'])).toBe(null)
   })
 
   it('returns null when there is no RAW at all', () => {

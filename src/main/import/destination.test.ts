@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { UNKNOWN_DAY } from '@shared/library'
 import { DAY_SUBDIRS, destinationFor, lowresDestinationFor } from './destination'
 
+/**
+ * Encodes reference/organize_photos.sh:
+ *   26-30   RAW_DIR / JPG_DIR / LOWRES_DIR under DEST_DIR/$date_taken
+ *   37-50   mv "$file" "$JPG_DIR/$base_name", basename carried across verbatim
+ *   43      lowres_file="$LOWRES_DIR/${base_name%.*}_lowres.jpg"
+ */
+
 describe('destinationFor', () => {
   it('sends a JPG to the day JPG directory', () => {
     expect(destinationFor({ day: '2025-10-20', fileName: 'DSC_1234.jpg', kind: 'jpg' })).toBe(

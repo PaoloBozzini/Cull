@@ -17,3 +17,4 @@ release/
 
 # Per-library Cull database, in case a library ever sits inside the repo
 .cull/
+coverage/

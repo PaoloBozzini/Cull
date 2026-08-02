@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { UNKNOWN_DAY } from '@shared/library'
 import { buildExportPlan, type PickedPhoto } from './plan'
 
+/**
+ * Encodes reference/sync_selected.sh:
+ *   62      the +*.jpg then +*.jpeg glob order within a day
+ *   65-69   stem and extension split, $jext_lc
+ *   71-72   STRIP_PLUS
+ *   74-80   RAW lookup by stem within the same day
+ *   82-87   collision -> ${out_stem}__${day_name}
+ *   93-101  RAW destination naming, missing-RAW reporting
+ *   103     find -mindepth 1 -maxdepth 1 -type d | sort
+ */
+
 let nextId = 1
 
 function pick(day: string, jpg: string, raw: string | null = null): PickedPhoto {
@@ -198,6 +209,45 @@ describe('buildExportPlan', () => {
         pick('2025-10-20', 'C.jpg')
       ])
       expect(plan.counts).toMatchObject({ jpg: 3, raw: 1, missingRaw: 2 })
+    })
+  })
+
+  describe('odd filenames', () => {
+    it('handles a JPG with no extension at all', () => {
+      const plan = buildExportPlan([
+        { id: 1, day: '2025-10-20', jpgPath: '2025-10-20/JPG/NOEXT', rawPath: null }
+      ])
+      expect(plan.items[0]?.jpgDest).toBe('Selected/JPG/NOEXT.')
+    })
+
+    it('treats a leading dot as part of the name, not an extension', () => {
+      const plan = buildExportPlan([
+        { id: 1, day: '2025-10-20', jpgPath: '2025-10-20/JPG/.hidden', rawPath: null }
+      ])
+      expect(plan.items[0]?.destStem).toBe('.hidden')
+    })
+
+    /**
+     * UNIQUE (day, stem) stops this arising from the database, but the sort
+     * must still be total or the order would depend on the input ordering.
+     */
+    it('orders two identical filenames in the same day deterministically', () => {
+      const a: PickedPhoto = {
+        id: 1,
+        day: '2025-10-20',
+        jpgPath: '2025-10-20/JPG/A.jpg',
+        rawPath: null
+      }
+      const b: PickedPhoto = {
+        id: 2,
+        day: '2025-10-20',
+        jpgPath: '2025-10-20/JPG/A.jpg',
+        rawPath: null
+      }
+
+      expect(buildExportPlan([a, b]).items.map((item) => item.jpgDest)).toEqual(
+        buildExportPlan([b, a]).items.map((item) => item.jpgDest)
+      )
     })
   })
 
