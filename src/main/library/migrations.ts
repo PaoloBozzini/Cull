@@ -55,6 +55,17 @@ export const migrations: Migration[] = [
         CREATE INDEX flags_pick ON flags (pick);
       `)
     }
+  },
+  {
+    version: 2,
+    up: (db) => {
+      db.exec(`
+        -- Set when a rescan finds the JPG gone from disk. The row is kept, not
+        -- deleted: the flags on it are the user's work, and a drive being
+        -- unplugged must not destroy a cull.
+        ALTER TABLE photos ADD COLUMN missing_at TEXT;
+      `)
+    }
   }
 ]
 

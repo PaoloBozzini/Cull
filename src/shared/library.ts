@@ -19,6 +19,8 @@ export interface Photo {
   height: number | null
   exifJson: string | null
   importedAt: string
+  /** Set when a rescan could not find the JPG on disk. Null while present. */
+  missingAt: string | null
 }
 
 /**

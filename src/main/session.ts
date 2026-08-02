@@ -2,11 +2,13 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import type { DaySummary, Flags, PhotoWithFlags } from '@shared/library'
 import type { ExportMode, ExportPlan, ExportSummary } from '@shared/export'
+import type { RescanSummary } from '@shared/rescan'
 import type { LibraryInfo } from '@shared/ipc'
 import { openLibrary, type LibraryHandle } from './library'
 import { rememberLibrary } from './library/recent'
 import { asDay, asFilter, asFlagPatch, asPhotoId } from './validate'
 import { executeExport, planExport as buildPlan } from './export'
+import { rescanLibrary } from './import'
 
 /**
  * One library is open at a time. The protocol handler reads {@link libraryRoot}
@@ -60,4 +62,11 @@ export function planExport(): ExportPlan {
 export function runExport(mode: ExportMode): Promise<ExportSummary> {
   const library = requireLibrary()
   return executeExport(buildPlan(library), library.root, mode)
+}
+
+export async function rescan(): Promise<RescanSummary> {
+  const library = requireLibrary()
+  const { daysScanned, registered, lowresCreated, unpaired, nowMissing, restored, failures } =
+    await rescanLibrary(library)
+  return { daysScanned, registered, lowresCreated, unpaired, nowMissing, restored, failures }
 }

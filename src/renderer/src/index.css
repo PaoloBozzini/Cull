@@ -251,6 +251,15 @@ figcaption {
   color: #d8c15a;
 }
 
+.cell .missing.gone {
+  border-style: dashed;
+  color: #b95a5a;
+}
+
+.gonetag {
+  color: #b95a5a;
+}
+
 .norawtag {
   color: #b98a3a;
 }

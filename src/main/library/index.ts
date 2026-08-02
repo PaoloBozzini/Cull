@@ -24,6 +24,7 @@ interface PhotoRow {
   height: number | null
   exif_json: string | null
   imported_at: string
+  missing_at: string | null
   pick: Flags['pick']
   rating: number
   color: string | null
@@ -42,6 +43,7 @@ function toPhotoWithFlags(row: PhotoRow): PhotoWithFlags {
     height: row.height,
     exifJson: row.exif_json,
     importedAt: row.imported_at,
+    missingAt: row.missing_at,
     flags: {
       pick: row.pick,
       rating: row.rating,
@@ -53,7 +55,7 @@ function toPhotoWithFlags(row: PhotoRow): PhotoWithFlags {
 
 const PHOTO_COLUMNS = `
   p.id, p.day, p.stem, p.jpg_path, p.raw_path, p.lowres_path,
-  p.width, p.height, p.exif_json, p.imported_at,
+  p.width, p.height, p.exif_json, p.imported_at, p.missing_at,
   f.pick, f.rating, f.color, f.updated_at
 `
 
@@ -82,6 +84,10 @@ export interface LibraryHandle {
   getPhoto: (id: number) => PhotoWithFlags | null
   listDays: () => DaySummary[]
   listPhotos: (day: string, filter?: PhotoFilter) => PhotoWithFlags[]
+  /** Every photo in the library, for reconciling against what is on disk. */
+  listAllPhotos: () => PhotoWithFlags[]
+  /** Records that a photo's JPG is gone, or that it is back. */
+  setMissing: (photoId: number, missingAt: string | null) => void
   setFlags: (photoId: number, patch: FlagPatch) => Flags
   close: () => void
 }
@@ -118,7 +124,9 @@ export function openLibrary(libraryRoot: string): LibraryHandle {
       lowres_path = excluded.lowres_path,
       width       = excluded.width,
       height      = excluded.height,
-      exif_json   = excluded.exif_json
+      exif_json   = excluded.exif_json,
+      -- Re-registering means the file is on disk again.
+      missing_at  = NULL
     RETURNING id
   `)
 
@@ -172,6 +180,21 @@ export function openLibrary(libraryRoot: string): LibraryHandle {
     },
 
     listDays: () => selectDays.all() as DaySummary[],
+
+    listAllPhotos: () =>
+      (
+        db
+          .prepare(
+            `SELECT ${PHOTO_COLUMNS}
+             FROM photos p JOIN flags f ON f.photo_id = p.id
+             ORDER BY p.day, p.stem`
+          )
+          .all() as PhotoRow[]
+      ).map(toPhotoWithFlags),
+
+    setMissing: (photoId, missingAt) => {
+      db.prepare('UPDATE photos SET missing_at = ? WHERE id = ?').run(missingAt, photoId)
+    },
 
     listPhotos: (day, filter = { kind: 'all' }) => {
       const { sql, min } = filterClause(filter)
