@@ -1,5 +1,6 @@
 import { DaysSidebar } from './DaysSidebar'
 import { ExportPanel } from './ExportPanel'
+import { FilterBar } from './FilterBar'
 import { ImportPanel } from './ImportPanel'
 import { PhotoGrid } from './PhotoGrid'
 import { useLibrary } from './store'
@@ -22,11 +23,7 @@ export function App(): React.JSX.Element {
         <button type="button" onClick={() => void chooseLibrary()}>
           {library ? 'Change library' : 'Open library'}
         </button>
-        {selectedDay && (
-          <span className="path">
-            {selectedDay} · {photos.length} photo{photos.length === 1 ? '' : 's'}
-          </span>
-        )}
+        {selectedDay && <span className="path">{selectedDay}</span>}
         {photos.length > 0 && (
           <span className="keys">
             <span>
@@ -53,6 +50,7 @@ export function App(): React.JSX.Element {
       <div className="body">
         <DaysSidebar />
         <main className="content">
+          <FilterBar />
           <PhotoGrid />
         </main>
       </div>
