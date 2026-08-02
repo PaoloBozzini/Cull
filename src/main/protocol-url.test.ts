@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cullUrl } from '@shared/protocol'
-import { CullUrlError, resolveCullUrl } from './protocol'
+import { CullUrlError, resolveCullUrl } from './protocol-url'
 
 const ROOT = '/photos/Norvegia'
 

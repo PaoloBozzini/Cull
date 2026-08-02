@@ -3,6 +3,13 @@ import type { ImportCandidate } from '@shared/import'
 import { UNKNOWN_DAY } from '@shared/library'
 import { buildImportPlan, sortDays } from './plan'
 
+/**
+ * Encodes reference/organize_photos.sh:
+ *   17      find -maxdepth 1 and the extension list
+ *   18-23   date read, empty -> "sconosciuta"
+ *   26-30   the RAW / JPG / JPG_lowres layout per day
+ */
+
 function candidate(fileName: string): ImportCandidate {
   const dot = fileName.lastIndexOf('.')
   const ext = fileName.slice(dot + 1).toLowerCase()
@@ -124,6 +131,23 @@ describe('buildImportPlan', () => {
       )
 
       expect(plan.items.every((item) => item.day === UNKNOWN_DAY)).toBe(true)
+    })
+
+    /**
+     * A card holding A.jpg and A.JPEG gives one stem two JPGs. The first in
+     * scan order decides the pair's day, so the result cannot depend on
+     * readdir ordering.
+     */
+    it('lets the first JPG in scan order decide the day for a shared stem', () => {
+      const plan = buildImportPlan(
+        [candidate('A.jpg'), candidate('A.jpeg'), candidate('A.NEF')],
+        new Map([
+          ['/card/A.jpg', '2025-10-20'],
+          ['/card/A.jpeg', '2025-10-22']
+        ])
+      )
+
+      expect(plan.items.find((item) => item.fileName === 'A.NEF')?.day).toBe('2025-10-20')
     })
 
     it('does not let a RAW influence its JPG', () => {
