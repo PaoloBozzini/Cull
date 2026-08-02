@@ -1,0 +1,72 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # Cheap and platform-independent, so it gates the expensive matrix below.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test:coverage
+
+  # Each platform builds natively. Cross-building a Windows installer from a
+  # Mac needs wine, and native modules want to be rebuilt against the real
+  # toolchain anyway.
+  package:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: --mac
+            artifact: macos
+          - os: windows-latest
+            target: --win
+            artifact: windows
+          - os: ubuntu-latest
+            target: --linux
+            artifact: linux
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The suite runs on every platform, not just Linux: the path handling
+      # and the case-insensitive pairing are exactly what differs between a
+      # case-sensitive filesystem and the others.
+      - run: npm test
+
+      # electron-builder packages out/, it does not produce it.
+      - run: npm run build
+
+      - run: npx electron-builder ${{ matrix.target }} --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cull-${{ matrix.artifact }}
+          path: |
+            release/*.dmg
+            release/*.exe
+            release/*.AppImage
+          if-no-files-found: error
+          retention-days: 14

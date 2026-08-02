@@ -46,7 +46,7 @@ beforeAll(async () => {
 }, 60_000)
 
 afterAll(async () => {
-  rmSync(dir, { recursive: true, force: true })
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   await endExifTool()
 })
 

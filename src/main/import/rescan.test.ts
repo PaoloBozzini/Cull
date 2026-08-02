@@ -45,7 +45,7 @@ beforeEach(() => {
 
 afterEach(() => {
   library.close()
-  rmSync(root, { recursive: true, force: true })
+  rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 })
 
 describe('listDayDirectories', () => {
@@ -189,7 +189,7 @@ describe('rescanLibrary', () => {
       await putJpg(DAY, 'A.JPG')
       await rescanLibrary(library, stubReader())
 
-      rmSync(join(root, DAY), { recursive: true, force: true })
+      rmSync(join(root, DAY), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
       const result = await rescanLibrary(library, stubReader())
 
       expect(result.daysScanned).toBe(0)
