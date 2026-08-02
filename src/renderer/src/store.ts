@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { DaySummary, FlagPatch, PhotoFilter, PhotoWithFlags } from '@shared/library'
 import type { LibraryInfo } from '@shared/ipc'
+import type { RescanSummary } from '@shared/rescan'
 
 interface LibraryState {
   library: LibraryInfo | null
@@ -21,6 +22,7 @@ interface LibraryState {
   selectDay: (day: string) => Promise<void>
   setFilter: (filter: PhotoFilter) => Promise<void>
   refresh: () => Promise<void>
+  rescan: () => Promise<RescanSummary | null>
 
   focus: (index: number) => void
   moveFocus: (delta: number) => void
@@ -127,6 +129,18 @@ export const useLibrary = create<LibraryState>((set, get) => ({
       }
     } catch (cause) {
       set({ error: message(cause) })
+    }
+  },
+
+  rescan: async () => {
+    if (!get().library) return null
+    try {
+      const summary = await window.cull.rescanLibrary()
+      await get().refresh()
+      return summary
+    } catch (cause) {
+      set({ error: message(cause) })
+      return null
     }
   },
 

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ExportPlan, ExportSummary } from '@shared/export'
+import type { RescanSummary } from '@shared/rescan'
 import { useLibrary } from './store'
 
 /**
@@ -7,7 +8,8 @@ import { useLibrary } from './store'
  * any renamed stems are visible before the copy starts.
  */
 export function ExportPanel(): React.JSX.Element {
-  const { library } = useLibrary()
+  const { library, rescan } = useLibrary()
+  const [scan, setScan] = useState<RescanSummary | null>(null)
   const [plan, setPlan] = useState<ExportPlan | null>(null)
   const [summary, setSummary] = useState<ExportSummary | null>(null)
   const [busy, setBusy] = useState(false)
@@ -45,6 +47,29 @@ export function ExportPanel(): React.JSX.Element {
 
   return (
     <section className="export">
+      <div className="row">
+        <button
+          type="button"
+          onClick={() => {
+            setBusy(true)
+            void rescan()
+              .then(setScan)
+              .finally(() => setBusy(false))
+          }}
+          disabled={!library || busy}
+        >
+          Rescan library
+        </button>
+
+        {scan && (
+          <span className="path">
+            {scan.daysScanned} day{scan.daysScanned === 1 ? '' : 's'} · {scan.registered} recorded ·{' '}
+            {scan.lowresCreated} new proxies · {scan.nowMissing} now missing · {scan.restored}{' '}
+            restored
+          </span>
+        )}
+      </div>
+
       <div className="row">
         <button type="button" onClick={() => void preview()} disabled={!library || busy}>
           Export picks…

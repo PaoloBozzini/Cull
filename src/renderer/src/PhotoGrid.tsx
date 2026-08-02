@@ -33,7 +33,9 @@ function Cell({
       className={`cell pick-${photo.flags.pick}${isFocused ? ' focused' : ''}`}
       onClick={onFocus}
     >
-      {photo.lowresPath ? (
+      {photo.missingAt ? (
+        <div className="missing gone">file missing</div>
+      ) : photo.lowresPath ? (
         // The proxy, not the full-res JPG — that is what JPG_lowres is for.
         <img src={cullUrl(photo.lowresPath)} alt={photo.stem} loading="lazy" decoding="async" />
       ) : (
@@ -48,6 +50,7 @@ function Cell({
             <span className="rating">{'★'.repeat(photo.flags.rating)}</span>
           )}
           {!photo.rawPath && <span className="norawtag">no RAW</span>}
+          {photo.missingAt && <span className="gonetag">gone</span>}
         </span>
       </figcaption>
     </figure>
