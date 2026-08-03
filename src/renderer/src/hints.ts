@@ -38,6 +38,7 @@ export function hintsFor(view: HintView): Hint[] {
         NAVIGATE,
         ...FLAGS,
         { keys: ['Z'], label: 'fit / 1:1' },
+        { keys: ['+', '-'], label: 'zoom' },
         { keys: ['I'], label: 'exif' },
         { keys: ['H'], label: 'histogram' },
         { keys: ['C'], label: 'compare' },

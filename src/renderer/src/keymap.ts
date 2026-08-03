@@ -6,6 +6,7 @@ export type CullAction =
   | { kind: 'toggleView' }
   | { kind: 'exitLoupe' }
   | { kind: 'toggleZoom' }
+  | { kind: 'zoomStep'; direction: 1 | -1 }
   | { kind: 'color'; color: ColorLabel }
   | { kind: 'toggleCompare' }
   | { kind: 'swapSide' }
@@ -24,6 +25,7 @@ export type CullAction =
  *
  *   Enter           grid <-> loupe
  *   Z               fit <-> 1:1
+ *   + / -           zoom in and out a step
  *   6-9             colour label, pressing the same one again clears it
  *   C               2-up compare
  *   Tab             swap which side of a compare the keys apply to
@@ -62,6 +64,14 @@ export function actionForKey(key: string): CullAction | null {
     case 'z':
     case 'Z':
       return { kind: 'toggleZoom' }
+
+    // = and - are the unshifted keys; + and _ are the same keys with shift.
+    case '+':
+    case '=':
+      return { kind: 'zoomStep', direction: 1 }
+    case '-':
+    case '_':
+      return { kind: 'zoomStep', direction: -1 }
 
     case '6':
     case '7':

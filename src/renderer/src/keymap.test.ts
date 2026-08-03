@@ -60,6 +60,20 @@ describe('actionForKey', () => {
     it.each(['z', 'Z'])('%s toggles fit and 1:1', (key) => {
       expect(actionForKey(key)).toEqual({ kind: 'toggleZoom' })
     })
+
+    it.each([
+      ['+', 1],
+      ['=', 1],
+      ['-', -1],
+      ['_', -1]
+    ])('%s steps the zoom by %d', (key, direction) => {
+      expect(actionForKey(key)).toEqual({ kind: 'zoomStep', direction })
+    })
+
+    // 0 clears the pick state, so it cannot double as reset-to-fit.
+    it('leaves 0 to the pick state', () => {
+      expect(actionForKey('0')).toEqual({ kind: 'flags', patch: { pick: 'none' } })
+    })
   })
 
   describe('colour labels', () => {

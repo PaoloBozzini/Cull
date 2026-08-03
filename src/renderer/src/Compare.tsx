@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { cullUrl } from '@shared/protocol'
 import type { PhotoWithFlags } from '@shared/library'
 import { KeyHints } from './KeyHints'
-import { useLibrary } from './store'
+import { useLibrary, type Zoom } from './store'
 
 /**
  * Two frames side by side with a shared zoom and pan, for the case the grid
@@ -22,10 +22,10 @@ function Side({
   photo: PhotoWithFlags
   active: boolean
   label: string
-  zoom: 'fit' | 'actual'
+  zoom: Zoom
   pan: { x: number; y: number }
 }): React.JSX.Element {
-  const actual = zoom === 'actual'
+  const actual = zoom !== 'fit'
 
   return (
     <div className={active ? 'compare-side active' : 'compare-side'}>
@@ -39,7 +39,9 @@ function Side({
             ? {
                 transform: `translate(${pan.x}px, ${pan.y}px)`,
                 // One image pixel per device pixel, as in the loupe.
-                width: photo.width ? `${photo.width / window.devicePixelRatio}px` : undefined
+                width: photo.width
+                  ? `${(photo.width * zoom) / window.devicePixelRatio}px`
+                  : undefined
               }
             : undefined
         }
@@ -72,7 +74,7 @@ export function Compare(): React.JSX.Element | null {
   const b = photos[focused]
   if (!a || !b) return null
 
-  const actual = zoom === 'actual'
+  const actual = zoom !== 'fit'
 
   return (
     <div

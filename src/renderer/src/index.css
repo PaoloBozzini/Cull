@@ -389,6 +389,11 @@ figcaption {
 }
 
 .loupe img.actual {
+  /* Centred by hand: a grid item larger than its track anchors top-left, and
+     the pan maths works from the middle of the frame. */
+  position: absolute;
+  top: 50%;
+  left: 50%;
   max-width: none;
   max-height: none;
   cursor: grab;

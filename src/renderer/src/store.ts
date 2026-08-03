@@ -10,6 +10,21 @@ import type { LibraryInfo } from '@shared/ipc'
 import type { ExportPlan, ExportSummary } from '@shared/export'
 import type { RescanSummary } from '@shared/rescan'
 
+export type Zoom = 'fit' | number
+
+/** Past 4:1 the JPEG is mush, so there is nothing left to judge. */
+const MAX_ZOOM = 4
+const ZOOM_STEP = 1.25
+
+/**
+ * Zooming out never goes past the fitted size, and lands back on `fit` rather
+ * than on a number that happens to equal it, so the label stays honest.
+ */
+export function clampZoom(scale: number, fitScale: number): Zoom {
+  if (scale <= fitScale) return 'fit'
+  return Math.min(scale, MAX_ZOOM)
+}
+
 interface LibraryState {
   library: LibraryInfo | null
   days: DaySummary[]
@@ -34,8 +49,10 @@ interface LibraryState {
   exportSummary: ExportSummary | null
   /** A library-wide action is running; the triggers disable while it is. */
   busy: boolean
-  /** Fit the window, or one image pixel per device pixel. */
-  zoom: 'fit' | 'actual'
+  /** Fit the window, or a scale where 1 is one image pixel per device pixel. */
+  zoom: Zoom
+  /** What `fit` works out to for the photo on screen; the loupe measures it. */
+  fitScale: number
   loadingPhotos: boolean
   error: string | null
 
@@ -53,7 +70,9 @@ interface LibraryState {
   toggleView: () => void
   exitLoupe: () => void
   toggleZoom: () => void
-  setZoom: (zoom: 'fit' | 'actual') => void
+  setZoom: (zoom: Zoom) => void
+  setFitScale: (scale: number) => void
+  zoomStep: (direction: 1 | -1) => void
   toggleCompare: () => void
   toggleExif: () => void
   toggleHistogram: () => void
@@ -134,6 +153,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   focused: -1,
   view: 'grid',
   zoom: 'fit',
+  fitScale: 1,
   compareWith: null,
   activeSide: 'b',
   showExif: readPreference('cull.showExif'),
@@ -297,9 +317,17 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     await get().applyFlags({ color: current === color ? null : color })
   },
 
-  toggleZoom: () => set({ zoom: get().zoom === 'fit' ? 'actual' : 'fit' }),
+  toggleZoom: () => set({ zoom: get().zoom === 'fit' ? 1 : 'fit' }),
 
   setZoom: (zoom) => set({ zoom }),
+
+  setFitScale: (fitScale) => set({ fitScale }),
+
+  zoomStep: (direction) => {
+    const { zoom, fitScale } = get()
+    const from = zoom === 'fit' ? fitScale : zoom
+    set({ zoom: clampZoom(from * (direction > 0 ? ZOOM_STEP : 1 / ZOOM_STEP), fitScale) })
+  },
 
   moveFocus: (delta) => set({ focused: clamp(get().focused + delta, get().photos.length) }),
 

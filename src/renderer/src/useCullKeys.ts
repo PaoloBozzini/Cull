@@ -14,6 +14,7 @@ export function useCullKeys(): void {
     toggleView,
     exitLoupe,
     toggleZoom,
+    zoomStep,
     toggleCompare,
     swapSide,
     toggleExif,
@@ -44,6 +45,9 @@ export function useCullKeys(): void {
           break
         case 'toggleZoom':
           toggleZoom()
+          break
+        case 'zoomStep':
+          zoomStep(action.direction)
           break
         case 'color':
           void applyColor(action.color)
@@ -78,6 +82,7 @@ export function useCullKeys(): void {
     toggleView,
     exitLoupe,
     toggleZoom,
+    zoomStep,
     toggleCompare,
     swapSide,
     toggleExif,
