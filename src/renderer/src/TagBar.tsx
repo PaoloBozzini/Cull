@@ -95,6 +95,9 @@ export function TagBar(): React.JSX.Element | null {
             type="button"
             className="chip tag"
             title={`Remove ${tag}`}
+            // Keep the field focused: blur closes the bar, and a closed bar
+            // never sees the click.
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => void removeTag(tag)}
           >
             {tag} <span aria-hidden="true">×</span>
