@@ -17,8 +17,9 @@ function num(value: unknown): number | null {
  *
  * A full exiftool dump is tens of kilobytes per frame, which would put hundreds
  * of megabytes of mostly-unread metadata into a library holding a few thousand
- * photos. The originals are never modified, so anything beyond this can be
- * re-read from the file on demand.
+ * photos. None of these fields is ever written back — tagging adds XMP and
+ * nothing else — so anything beyond this can be re-read from the file on
+ * demand.
  */
 export function extractExif(tags: Partial<Tags>): PhotoExif {
   const make = text(tags.Make)

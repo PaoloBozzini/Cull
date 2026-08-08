@@ -39,8 +39,9 @@ export interface Photo {
 
 /**
  * What gets stored in `photos.exif_json`: the fields the UI shows, not a full
- * tag dump. Originals are never modified, so anything else can be re-read from
- * the file on demand.
+ * tag dump. Nothing here is ever written back — tagging only adds XMP, and
+ * leaves the capture metadata alone — so anything else can be re-read from the
+ * file on demand.
  */
 export interface PhotoExif {
   camera: string | null
