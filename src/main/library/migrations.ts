@@ -66,6 +66,63 @@ export const migrations: Migration[] = [
         ALTER TABLE photos ADD COLUMN missing_at TEXT;
       `)
     }
+  },
+  {
+    version: 3,
+    up: (db) => {
+      db.exec(`
+        -- Set when the rejects of a library are sent to the Trash. The row
+        -- stays: the files are recoverable from the Trash, so the cull that
+        -- rejected them has to be recoverable too.
+        ALTER TABLE photos ADD COLUMN deleted_at TEXT;
+      `)
+    }
+  },
+  {
+    version: 4,
+    up: (db) => {
+      db.exec(`
+        -- Keywords, one row per photo per tag. The database is the source of
+        -- truth; the same tags are written into the file's XMP so they survive
+        -- the photo leaving this library.
+        --
+        -- NOCASE on the tag means the primary key treats "Portrait" and
+        -- "portrait" as one tag, which is what stops a library accumulating
+        -- three spellings of the same word.
+        CREATE TABLE photo_tags (
+          photo_id INTEGER NOT NULL REFERENCES photos (id) ON DELETE CASCADE,
+          tag      TEXT NOT NULL COLLATE NOCASE,
+          PRIMARY KEY (photo_id, tag)
+        );
+
+        CREATE INDEX photo_tags_tag ON photo_tags (tag);
+      `)
+    }
+  },
+  {
+    version: 5,
+    up: (db) => {
+      db.exec(`
+        -- Null means the database holds metadata the file may not: a tag was
+        -- added and the write into the file has not been confirmed. Set when
+        -- that write succeeds, cleared whenever the metadata changes again.
+        --
+        -- This is what survives a crash. The in-memory write queue does not,
+        -- so without a mark in the database a tag typed a moment before the
+        -- app died would be in the library and never in the photo.
+        ALTER TABLE photos ADD COLUMN xmp_written_at TEXT;
+
+        -- Existing photos are backfilled rather than left null: their files
+        -- genuinely have no XMP, but the alternative is rewriting every photo
+        -- in the library the first time it is opened after this upgrade,
+        -- which is not something an upgrade should do unasked. They catch up
+        -- the next time each one is actually touched.
+        UPDATE photos SET xmp_written_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
+
+        CREATE INDEX photos_xmp_pending ON photos (xmp_written_at)
+          WHERE xmp_written_at IS NULL AND deleted_at IS NULL;
+      `)
+    }
   }
 ]
 

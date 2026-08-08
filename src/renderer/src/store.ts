@@ -6,9 +6,12 @@ import type {
   PhotoFilter,
   PhotoWithFlags
 } from '@shared/library'
+import { normalizeTag } from '@shared/library'
+import type { Editor } from '@shared/editors'
 import type { LibraryInfo } from '@shared/ipc'
 import type { ExportPlan, ExportSummary } from '@shared/export'
 import type { RescanSummary } from '@shared/rescan'
+import type { RejectsSummary } from '@shared/rejects'
 
 export type Zoom = 'fit' | number
 
@@ -45,6 +48,7 @@ interface LibraryState {
 
   /** Results of the library-wide actions, shown in the status strip. */
   rescanSummary: RescanSummary | null
+  rejectsSummary: RejectsSummary | null
   exportPlan: ExportPlan | null
   exportSummary: ExportSummary | null
   /** A library-wide action is running; the triggers disable while it is. */
@@ -56,11 +60,24 @@ interface LibraryState {
   loadingPhotos: boolean
   error: string | null
 
+  /** Every tag in the library, for completing what is being typed. */
+  libraryTags: string[]
+  /** The tag bar is open over the current photo. */
+  tagging: boolean
+
+  /** Apps the photo can be handed to, and the one the O key reaches for. */
+  editors: Editor[]
+  lastEditor: string | null
+  /** Where the "Open with" menu was opened, or null while it is closed. */
+  menuAt: { x: number; y: number } | null
+
   openLibrary: (root: string) => Promise<void>
   selectDay: (day: string) => Promise<void>
   setFilter: (filter: PhotoFilter) => Promise<void>
   refresh: () => Promise<void>
   rescan: () => Promise<void>
+  /** Sends the library's rejects to the Trash, after a native confirmation. */
+  deleteRejects: () => Promise<void>
   planExport: () => Promise<void>
   runExport: () => Promise<void>
   dismissStatus: () => void
@@ -82,6 +99,22 @@ interface LibraryState {
   applyColor: (color: ColorLabel) => Promise<void>
   /** Applies a flag change to the focused photo. */
   applyFlags: (patch: FlagPatch) => Promise<void>
+
+  openTags: () => void
+  closeTags: () => void
+  /** Tags the focused photo. Ignored when the tag is empty or already there. */
+  addTag: (tag: string) => Promise<void>
+  removeTag: (tag: string) => Promise<void>
+
+  loadEditors: () => Promise<void>
+  /** Opens the app picker; resolves to the app that was added, if any. */
+  addEditor: () => Promise<Editor | null>
+  /** Hands the focused photo to an app, or to the system default when null. */
+  openWith: (editorPath: string | null) => Promise<void>
+  /** The O key: straight into the last app used, no menu. */
+  openInLastEditor: () => Promise<void>
+  openMenu: (x: number, y: number) => void
+  closeMenu: () => void
 }
 
 /**
@@ -98,7 +131,7 @@ function readPreference(key: string, fallback = false): boolean {
   }
 }
 
-function writePreference(key: string, value: boolean): void {
+function writePreference(key: string, value: boolean | string): void {
   try {
     window.localStorage.setItem(key, String(value))
   } catch {
@@ -106,8 +139,25 @@ function writePreference(key: string, value: boolean): void {
   }
 }
 
+/** The app the O key uses; a string preference rather than a toggle. */
+function readLastEditor(): string | null {
+  try {
+    return window.localStorage.getItem('cull.lastEditor')
+  } catch {
+    return null
+  }
+}
+
 function message(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause)
+}
+
+/**
+ * The photo the flag keys, the context menu and the editor all act on: the
+ * focused one, or the pinned side while comparing.
+ */
+function activeIndex(state: LibraryState): number {
+  return state.compareWith !== null && state.activeSide === 'a' ? state.compareWith : state.focused
 }
 
 function clamp(index: number, length: number): number {
@@ -135,12 +185,53 @@ async function load(set: Set, get: Get, day: string, filter: PhotoFilter): Promi
     // Discard a slow response whose day or filter has since been replaced.
     if (get().selectedDay === day && get().filter === filter) {
       // The pinned compare index refers to the old list, so drop it.
-      set({ photos, focused: photos.length > 0 ? 0 : -1, compareWith: null, activeSide: 'b' })
+      set({
+        photos,
+        focused: photos.length > 0 ? 0 : -1,
+        compareWith: null,
+        activeSide: 'b',
+        // The bar belonged to the photo that just went away.
+        tagging: false
+      })
     }
   } catch (cause) {
     set({ error: message(cause) })
   } finally {
     set({ loadingPhotos: false })
+  }
+}
+
+/** Replaces one photo's tags in the list, leaving everything else alone. */
+function replaceTags(photos: PhotoWithFlags[], photoId: number, tags: string[]): PhotoWithFlags[] {
+  return photos.map((entry) => (entry.id === photoId ? { ...entry, tags } : entry))
+}
+
+/**
+ * Shared by addTag and removeTag: show the change immediately, then correct it
+ * to whatever the database ended up with — or put it back on failure.
+ *
+ * Optimistic for the same reason flags are: a tag typed during a cull has to
+ * appear on the keystroke, not after a round trip through exiftool.
+ */
+async function writeTags(
+  set: Set,
+  get: Get,
+  photoId: number,
+  optimistic: string[],
+  write: () => Promise<string[]>
+): Promise<void> {
+  const before = get().photos.find((entry) => entry.id === photoId)?.tags ?? []
+  set({ photos: replaceTags(get().photos, photoId, optimistic) })
+
+  try {
+    const tags = await write()
+    set({
+      photos: replaceTags(get().photos, photoId, tags),
+      // A tag typed for the first time joins the completions right away.
+      libraryTags: [...new Set([...get().libraryTags, ...tags])].sort()
+    })
+  } catch (cause) {
+    set({ error: message(cause), photos: replaceTags(get().photos, photoId, before) })
   }
 }
 
@@ -162,11 +253,17 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   // before anyone knows a key exists to turn them off.
   showHints: readPreference('cull.showHints', true),
   rescanSummary: null,
+  rejectsSummary: null,
   exportPlan: null,
   exportSummary: null,
   busy: false,
   loadingPhotos: false,
   error: null,
+  libraryTags: [],
+  tagging: false,
+  editors: [],
+  lastEditor: readLastEditor(),
+  menuAt: null,
 
   openLibrary: async (root) => {
     set({ error: null })
@@ -182,9 +279,12 @@ export const useLibrary = create<LibraryState>((set, get) => ({
         filter: { kind: 'all' },
         focused: -1,
         rescanSummary: null,
+        rejectsSummary: null,
         exportPlan: null,
         exportSummary: null
       })
+
+      set({ libraryTags: await window.cull.listTags() })
 
       const first = library.days[0]
       if (first) await get().selectDay(first.day)
@@ -208,7 +308,8 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     if (!get().library) return
     try {
       const days = await window.cull.listDays()
-      set({ days })
+      // An import can bring in keywords the files already carried.
+      set({ days, libraryTags: await window.cull.listTags() })
 
       const day = get().selectedDay ?? days[0]?.day
       if (day) {
@@ -222,7 +323,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
 
   rescan: async () => {
     if (!get().library) return
-    set({ busy: true, error: null, exportPlan: null, exportSummary: null })
+    set({ busy: true, error: null, rejectsSummary: null, exportPlan: null, exportSummary: null })
     try {
       const rescanSummary = await window.cull.rescanLibrary()
       set({ rescanSummary })
@@ -234,9 +335,28 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     }
   },
 
+  deleteRejects: async () => {
+    if (!get().library) return
+    set({ busy: true, error: null, rescanSummary: null, exportPlan: null, exportSummary: null })
+    try {
+      const rejectsSummary = await window.cull.deleteRejects()
+      // null means nothing to delete, or the confirmation was declined.
+      if (rejectsSummary) {
+        set({ rejectsSummary })
+        // The deleted photos are gone from every listing, so the grid and the
+        // day counts both have to come from the database again.
+        await get().refresh()
+      }
+    } catch (cause) {
+      set({ error: message(cause) })
+    } finally {
+      set({ busy: false })
+    }
+  },
+
   planExport: async () => {
     if (!get().library) return
-    set({ busy: true, error: null, rescanSummary: null, exportSummary: null })
+    set({ busy: true, error: null, rescanSummary: null, rejectsSummary: null, exportSummary: null })
     try {
       set({ exportPlan: await window.cull.planExport() })
     } catch (cause) {
@@ -261,15 +381,22 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   },
 
   dismissStatus: () =>
-    set({ rescanSummary: null, exportPlan: null, exportSummary: null, error: null }),
+    set({
+      rescanSummary: null,
+      rejectsSummary: null,
+      exportPlan: null,
+      exportSummary: null,
+      error: null
+    }),
 
-  focus: (index) => set({ focused: clamp(index, get().photos.length) }),
+  focus: (index) => set({ focused: clamp(index, get().photos.length), tagging: false }),
 
   // Leaving the loupe resets the zoom, so the next photo opens fitted rather
   // than parked wherever the last pan left it.
   toggleView: () => set(get().view === 'loupe' ? { view: 'grid', zoom: 'fit' } : { view: 'loupe' }),
 
-  exitLoupe: () => set({ view: 'grid', zoom: 'fit', compareWith: null, activeSide: 'b' }),
+  exitLoupe: () =>
+    set({ view: 'grid', zoom: 'fit', compareWith: null, activeSide: 'b', tagging: false }),
 
   /**
    * Pins the current photo as the left side and moves to the next one, so the
@@ -311,9 +438,8 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   },
 
   applyColor: async (color) => {
-    const { photos, compareWith, activeSide, focused } = get()
-    const index = compareWith !== null && activeSide === 'a' ? compareWith : focused
-    const current = photos[index]?.flags.color
+    const state = get()
+    const current = state.photos[activeIndex(state)]?.flags.color
     await get().applyFlags({ color: current === color ? null : color })
   },
 
@@ -332,9 +458,9 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   moveFocus: (delta) => set({ focused: clamp(get().focused + delta, get().photos.length) }),
 
   applyFlags: async (patch) => {
-    const { photos, focused, selectedDay, compareWith, activeSide } = get()
-    // While comparing, the keys act on whichever side is active.
-    const index = compareWith !== null && activeSide === 'a' ? compareWith : focused
+    const state = get()
+    const { photos, selectedDay } = state
+    const index = activeIndex(state)
     const photo = photos[index]
     if (!photo || !selectedDay) return
 
@@ -376,5 +502,99 @@ export const useLibrary = create<LibraryState>((set, get) => ({
         )
       })
     }
-  }
+  },
+
+  openTags: () => {
+    if (get().photos.length > 0) set({ tagging: true })
+  },
+
+  closeTags: () => set({ tagging: false }),
+
+  addTag: async (tag) => {
+    const state = get()
+    const photo = state.photos[activeIndex(state)]
+    const normalized = normalizeTag(tag)
+    if (!photo || !normalized) return
+    // Same tag in a different case is the same tag, as it is in the database.
+    if (photo.tags.some((existing) => existing.toLowerCase() === normalized.toLowerCase())) return
+
+    await writeTags(set, get, photo.id, [...photo.tags, normalized].sort(), () =>
+      window.cull.addTag(photo.id, normalized)
+    )
+  },
+
+  removeTag: async (tag) => {
+    const state = get()
+    const photo = state.photos[activeIndex(state)]
+    if (!photo) return
+
+    await writeTags(
+      set,
+      get,
+      photo.id,
+      photo.tags.filter((existing) => existing !== tag),
+      () => window.cull.removeTag(photo.id, tag)
+    )
+  },
+
+  loadEditors: async () => {
+    try {
+      set({ editors: await window.cull.listEditors() })
+    } catch (cause) {
+      set({ error: message(cause) })
+    }
+  },
+
+  addEditor: async () => {
+    try {
+      const editors = await window.cull.addEditor()
+      // null means the picker was cancelled.
+      if (!editors) return null
+      set({ editors })
+      return editors[editors.length - 1] ?? null
+    } catch (cause) {
+      set({ error: message(cause) })
+      return null
+    }
+  },
+
+  openWith: async (editorPath) => {
+    const state = get()
+    const photo = state.photos[activeIndex(state)]
+    if (!photo) return
+
+    set({ menuAt: null })
+    try {
+      await window.cull.openWith(photo.id, editorPath)
+      // The system default is a one-off choice, not something to come back to.
+      if (editorPath !== null) {
+        writePreference('cull.lastEditor', editorPath)
+        set({ lastEditor: editorPath })
+      }
+    } catch (cause) {
+      set({ error: message(cause) })
+    }
+  },
+
+  openInLastEditor: async () => {
+    const { editors, lastEditor } = get()
+    const target = editors.find((entry) => entry.path === lastEditor) ?? editors[0]
+    if (target) {
+      await get().openWith(target.path)
+      return
+    }
+
+    // No app added yet, so the first press is what adds one.
+    const added = await get().addEditor()
+    if (added) await get().openWith(added.path)
+  },
+
+  openMenu: (x, y) => set({ menuAt: { x, y } }),
+
+  closeMenu: () => set({ menuAt: null })
 }))
+
+/** The photo an action lands on, for views that have to show its current state. */
+export function useActivePhoto(): PhotoWithFlags | undefined {
+  return useLibrary((state) => state.photos[activeIndex(state)])
+}

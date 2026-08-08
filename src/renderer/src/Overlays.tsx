@@ -120,6 +120,14 @@ export function ExifPanel({ photo }: { photo: PhotoWithFlags }): React.JSX.Eleme
             <dd>{value}</dd>
           </div>
         ))}
+
+        {/* Read-only here; T is what edits them. */}
+        {photo.tags.length > 0 && (
+          <div>
+            <dt>Tags</dt>
+            <dd>{photo.tags.join(', ')}</dd>
+          </div>
+        )}
       </dl>
 
       <button type="button" className="chip" onClick={() => setExpanded(!expanded)}>

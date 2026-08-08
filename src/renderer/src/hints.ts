@@ -20,7 +20,8 @@ const FLAGS: Hint[] = [
   { keys: ['X'], label: 'reject' },
   { keys: ['U'], label: 'clear' },
   { keys: ['1', '5'], label: 'rate' },
-  { keys: ['6', '9'], label: 'colour' }
+  { keys: ['6', '9'], label: 'colour' },
+  { keys: ['T'], label: 'tags' }
 ]
 
 export function hintsFor(view: HintView): Hint[] {
@@ -30,17 +31,21 @@ export function hintsFor(view: HintView): Hint[] {
         NAVIGATE,
         ...FLAGS,
         { keys: ['Enter'], label: 'loupe' },
-        { keys: ['C'], label: 'compare' }
+        { keys: ['C'], label: 'compare' },
+        { keys: ['O'], label: 'edit' }
       ]
 
     case 'loupe':
       return [
         NAVIGATE,
         ...FLAGS,
+        // + / - is not listed: the legend is full, and the loupe zooms on the
+        // scroll wheel as well as on Z, so it is the one key here that has two
+        // other ways in.
         { keys: ['Z'], label: 'fit / 1:1' },
-        { keys: ['+', '-'], label: 'zoom' },
         { keys: ['I'], label: 'exif' },
         { keys: ['H'], label: 'histogram' },
+        { keys: ['O'], label: 'edit' },
         { keys: ['C'], label: 'compare' },
         { keys: ['Esc'], label: 'grid' }
       ]

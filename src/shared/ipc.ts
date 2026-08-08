@@ -1,7 +1,15 @@
+import type { Editor } from './editors'
 import type { ExportMode, ExportPlan, ExportSummary } from './export'
 import type { Histogram } from './histogram'
+import type { RejectsSummary } from './rejects'
 import type { RescanSummary } from './rescan'
-import type { ImportPlan, ImportProgress, ImportRequest, ImportSummary } from './import'
+import type {
+  ImportFailure,
+  ImportPlan,
+  ImportProgress,
+  ImportRequest,
+  ImportSummary
+} from './import'
 import type { DaySummary, FlagPatch, Flags, PhotoFilter, PhotoWithFlags } from './library'
 
 /**
@@ -21,11 +29,20 @@ export const IpcChannel = {
   ListDays: 'library:days',
   ListPhotos: 'library:photos',
   SetFlags: 'library:setFlags',
+  AddTag: 'library:addTag',
+  RemoveTag: 'library:removeTag',
+  ListTags: 'library:tags',
+  /** Main -> renderer, when a tag could not be written into a file. */
+  MetadataError: 'library:metadataError',
   RescanLibrary: 'library:rescan',
+  DeleteRejects: 'library:deleteRejects',
   Histogram: 'library:histogram',
   FullExif: 'library:fullExif',
   PlanExport: 'export:plan',
-  RunExport: 'export:run'
+  RunExport: 'export:run',
+  ListEditors: 'editors:list',
+  AddEditor: 'editors:add',
+  OpenWith: 'editors:open'
 } as const
 
 export interface AppInfo {
@@ -65,7 +82,23 @@ export interface CullApi {
   listPhotos: (day: string, filter?: PhotoFilter) => Promise<PhotoWithFlags[]>
   setFlags: (photoId: number, patch: FlagPatch) => Promise<Flags>
 
+  /** All three resolve to the photo's tags as they now stand. */
+  addTag: (photoId: number, tag: string) => Promise<string[]>
+  removeTag: (photoId: number, tag: string) => Promise<string[]>
+  /** Every tag in the library, for completing what is being typed. */
+  listTags: () => Promise<string[]>
+  /**
+   * Fires when a tag reached the database but not the file it belongs in.
+   * Returns an unsubscribe function.
+   */
+  onMetadataError: (listener: (failure: ImportFailure) => void) => () => void
+
   rescanLibrary: () => Promise<RescanSummary>
+  /**
+   * Sends every rejected photo's originals to the system Trash. Resolves to
+   * null when the confirmation was declined, or when there is nothing to do.
+   */
+  deleteRejects: () => Promise<RejectsSummary | null>
   /** Computed in the main process from the lowres proxy. */
   histogram: (photoId: number) => Promise<Histogram>
   /** Re-read from the file on demand; the DB only keeps the fields the UI shows. */
@@ -74,4 +107,14 @@ export interface CullApi {
   planExport: () => Promise<ExportPlan>
   /** Resolves to null when a move was not confirmed. */
   runExport: (mode: ExportMode) => Promise<ExportSummary | null>
+
+  /** The apps in the "Open with" menu. */
+  listEditors: () => Promise<Editor[]>
+  /** Opens an app picker; resolves to the new list, or null if cancelled. */
+  addEditor: () => Promise<Editor[] | null>
+  /**
+   * Opens the photo's RAW — or its JPG when it has none — in the app at
+   * `editorPath`, or in the system default app when that is null.
+   */
+  openWith: (photoId: number, editorPath: string | null) => Promise<void>
 }

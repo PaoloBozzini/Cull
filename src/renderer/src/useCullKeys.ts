@@ -19,7 +19,9 @@ export function useCullKeys(): void {
     swapSide,
     toggleExif,
     toggleHistogram,
-    toggleHints
+    toggleHints,
+    openInLastEditor,
+    openTags
   } = useLibrary()
 
   useEffect(() => {
@@ -67,6 +69,12 @@ export function useCullKeys(): void {
         case 'toggleHints':
           toggleHints()
           break
+        case 'openInEditor':
+          void openInLastEditor()
+          break
+        case 'openTags':
+          openTags()
+          break
         case 'flags':
           void applyFlags(action.patch)
           break
@@ -87,6 +95,8 @@ export function useCullKeys(): void {
     swapSide,
     toggleExif,
     toggleHistogram,
-    toggleHints
+    toggleHints,
+    openInLastEditor,
+    openTags
   ])
 }

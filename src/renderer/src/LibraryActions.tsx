@@ -7,7 +7,7 @@ import { useLibrary } from './store'
  * have — so sitting in the import bar made them read as steps of an import.
  */
 export function LibraryActions(): React.JSX.Element | null {
-  const { library, busy, rescan, planExport } = useLibrary()
+  const { library, busy, rescan, deleteRejects, planExport } = useLibrary()
 
   if (!library) return null
 
@@ -20,6 +20,14 @@ export function LibraryActions(): React.JSX.Element | null {
         disabled={busy}
       >
         Rescan
+      </button>
+      <button
+        type="button"
+        title="Send the rejected photos and their RAWs to the Trash"
+        onClick={() => void deleteRejects()}
+        disabled={busy}
+      >
+        Trash rejects…
       </button>
       <button
         type="button"

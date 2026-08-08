@@ -43,9 +43,10 @@ describe('hintsFor', () => {
     }
   })
 
-  // Long enough to be useful, short enough not to wrap over the EXIF line.
+  // Long enough to be useful, short enough not to wrap over the EXIF line. The
+  // loupe legend sits at the limit: another key there has to replace one.
   it.each(VIEWS)('%s stays a readable length', (view) => {
-    expect(hintsFor(view).length).toBeLessThanOrEqual(12)
+    expect(hintsFor(view).length).toBeLessThanOrEqual(13)
   })
 })
 

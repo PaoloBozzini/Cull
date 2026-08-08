@@ -5,6 +5,7 @@ import { JPG_EXTENSIONS, type ImportFailure } from '@shared/import'
 import { THUMBS_DIR } from '@shared/thumbs'
 import type { LibraryHandle } from '../library'
 import { resolveInLibrary } from '../library/paths'
+import { keywordsFrom } from '../xmp'
 import { extractExif } from './exif-subset'
 import type { TagReader } from './exif'
 import { generateLowres, generateThumb } from './lowres'
@@ -91,7 +92,7 @@ export async function registerDay(
 
       const tags = await tool.read(join(jpgDir, fileName)).catch(() => ({}))
 
-      library.upsertPhoto({
+      const photoId = library.upsertPhoto({
         day,
         stem,
         jpgPath: `${day}/JPG/${fileName}`,
@@ -101,6 +102,14 @@ export async function registerDay(
         height: lowres.height,
         exifJson: JSON.stringify(extractExif(tags))
       })
+
+      // Keywords the file already carries become tags here, so a photo tagged
+      // in Lightroom arrives tagged. Only ever added: the database is the
+      // source of truth once a photo is in, and a rescan must not undo a tag
+      // that was removed here.
+      const keywords = keywordsFrom(tags)
+      if (keywords.length > 0) library.addTags(photoId, keywords)
+
       result.registered += 1
     } catch (cause) {
       result.failures.push({

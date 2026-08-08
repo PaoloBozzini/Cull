@@ -300,3 +300,295 @@ describe('listPhotos filters', () => {
     lib.close()
   })
 })
+
+describe('tags', () => {
+  it('adds tags and reads them back with the photo', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+
+    expect(lib.addTags(id, ['portrait', 'studio'])).toEqual(['portrait', 'studio'])
+    expect(lib.getPhoto(id)?.tags).toEqual(['portrait', 'studio'])
+    lib.close()
+  })
+
+  it('carries tags on every photo in a listing', () => {
+    const lib = openLibrary(root)
+    const tagged = lib.upsertPhoto(photo({ stem: 'A' }))
+    lib.upsertPhoto(photo({ stem: 'B' }))
+    lib.addTags(tagged, ['portrait'])
+
+    expect(lib.listPhotos('2025-10-20').map((p) => p.tags)).toEqual([['portrait'], []])
+    lib.close()
+  })
+
+  // Otherwise a library ends up holding three spellings of one word.
+  it('treats a tag in another case as the same tag', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    lib.addTags(id, ['Portrait'])
+
+    expect(lib.addTags(id, ['portrait'])).toEqual(['Portrait'])
+    lib.close()
+  })
+
+  it('adding the same tag twice is not an error', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    lib.addTags(id, ['portrait'])
+    expect(() => lib.addTags(id, ['portrait'])).not.toThrow()
+    lib.close()
+  })
+
+  it('normalises a tag on the way in', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    expect(lib.addTags(id, ['  golden   hour  '])).toEqual(['golden hour'])
+    lib.close()
+  })
+
+  it('drops a tag that normalises to nothing', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    expect(lib.addTags(id, ['   ', ',', 'real'])).toEqual(['real'])
+    lib.close()
+  })
+
+  it('removes a tag from one photo only', () => {
+    const lib = openLibrary(root)
+    const first = lib.upsertPhoto(photo({ stem: 'A' }))
+    const second = lib.upsertPhoto(photo({ stem: 'B' }))
+    lib.addTags(first, ['portrait'])
+    lib.addTags(second, ['portrait'])
+
+    expect(lib.removeTag(first, 'portrait')).toEqual([])
+    expect(lib.getPhoto(second)?.tags).toEqual(['portrait'])
+    lib.close()
+  })
+
+  it('lists every tag in the library once, for completion', () => {
+    const lib = openLibrary(root)
+    const first = lib.upsertPhoto(photo({ stem: 'A' }))
+    const second = lib.upsertPhoto(photo({ stem: 'B' }))
+    lib.addTags(first, ['portrait', 'studio'])
+    lib.addTags(second, ['portrait'])
+
+    expect(lib.listTags()).toEqual(['portrait', 'studio'])
+    lib.close()
+  })
+
+  it('survives a re-open — the tag is in the library, not the session', () => {
+    const first = openLibrary(root)
+    const id = first.upsertPhoto(photo())
+    first.addTags(id, ['portrait'])
+    first.close()
+
+    const second = openLibrary(root)
+    expect(second.getPhoto(id)?.tags).toEqual(['portrait'])
+    second.close()
+  })
+
+  // Re-registering happens on every rescan; it must not wipe the tags.
+  it('keeps tags across a re-import of the same photo', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    lib.addTags(id, ['portrait'])
+
+    lib.upsertPhoto(photo())
+
+    expect(lib.getPhoto(id)?.tags).toEqual(['portrait'])
+    lib.close()
+  })
+})
+
+/**
+ * The mark that survives a crash. Null means the database holds metadata the
+ * file may not, so the photo is written again next time the library opens.
+ */
+describe('pending metadata', () => {
+  it('has nothing pending for a photo that was just imported', () => {
+    const lib = openLibrary(root)
+    lib.upsertPhoto(photo())
+    expect(lib.listPendingMetadata()).toEqual([])
+    lib.close()
+  })
+
+  it('is pending after a tag is added', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    lib.addTags(id, ['portrait'])
+
+    expect(lib.listPendingMetadata()).toEqual([id])
+    lib.close()
+  })
+
+  it('is pending after a tag is removed', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    lib.addTags(id, ['portrait'])
+    lib.markMetadataWritten(id, '2025-10-22T00:00:00.000Z')
+
+    lib.removeTag(id, 'portrait')
+
+    expect(lib.listPendingMetadata()).toEqual([id])
+    lib.close()
+  })
+
+  it('is pending after a rating or colour change', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    lib.markMetadataWritten(id, '2025-10-22T00:00:00.000Z')
+
+    lib.setFlags(id, { rating: 4 })
+
+    expect(lib.listPendingMetadata()).toEqual([id])
+    lib.close()
+  })
+
+  it('is settled once the write is recorded', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    lib.addTags(id, ['portrait'])
+
+    lib.markMetadataWritten(id, '2025-10-22T00:00:00.000Z')
+
+    expect(lib.listPendingMetadata()).toEqual([])
+    lib.close()
+  })
+
+  // The point of the whole mechanism: it is in the database, not in memory.
+  it('is still pending after the library is closed and re-opened', () => {
+    const first = openLibrary(root)
+    const id = first.upsertPhoto(photo())
+    first.addTags(id, ['portrait'])
+    first.close()
+
+    const second = openLibrary(root)
+    expect(second.listPendingMetadata()).toEqual([id])
+    second.close()
+  })
+
+  // Re-adopting keywords a file already has changes nothing, so it must not
+  // queue a rewrite of every photo in the library on every rescan.
+  it('stays settled when a tag is re-added that is already there', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    lib.addTags(id, ['portrait'])
+    lib.markMetadataWritten(id, '2025-10-22T00:00:00.000Z')
+
+    lib.addTags(id, ['portrait'])
+
+    expect(lib.listPendingMetadata()).toEqual([])
+    lib.close()
+  })
+
+  it('stays settled when removing a tag the photo does not have', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    lib.markMetadataWritten(id, '2025-10-22T00:00:00.000Z')
+
+    lib.removeTag(id, 'never-had-it')
+
+    expect(lib.listPendingMetadata()).toEqual([])
+    lib.close()
+  })
+
+  // Its files are in the Trash; there is nothing left to write into.
+  it('leaves out a photo that has been trashed', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    lib.addTags(id, ['portrait'])
+    lib.setDeleted(id, '2025-10-22T00:00:00.000Z')
+
+    expect(lib.listPendingMetadata()).toEqual([])
+    lib.close()
+  })
+
+  it('re-registering a photo does not claim its file is up to date', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    lib.addTags(id, ['portrait'])
+
+    // What a rescan does.
+    lib.upsertPhoto(photo())
+
+    expect(lib.listPendingMetadata()).toEqual([id])
+    lib.close()
+  })
+})
+
+describe('listRejected', () => {
+  it('collects the rejects of every day, and nothing else', () => {
+    const lib = openLibrary(root)
+    const first = lib.upsertPhoto(photo({ day: '2025-10-20', stem: 'A' }))
+    const second = lib.upsertPhoto(photo({ day: '2025-10-21', stem: 'B' }))
+    const picked = lib.upsertPhoto(photo({ day: '2025-10-21', stem: 'C' }))
+    lib.setFlags(first, { pick: 'reject' })
+    lib.setFlags(second, { pick: 'reject' })
+    lib.setFlags(picked, { pick: 'pick' })
+
+    expect(lib.listRejected().map((p) => p.stem)).toEqual(['A', 'B'])
+    lib.close()
+  })
+
+  it('does not offer the same photo twice once it has been trashed', () => {
+    const lib = openLibrary(root)
+    const id = lib.upsertPhoto(photo())
+    lib.setFlags(id, { pick: 'reject' })
+    lib.setDeleted(id, '2025-10-22T00:00:00.000Z')
+
+    expect(lib.listRejected()).toEqual([])
+    lib.close()
+  })
+})
+
+describe('setDeleted', () => {
+  function rejectAndDelete(lib: ReturnType<typeof openLibrary>): number {
+    const id = lib.upsertPhoto(photo())
+    lib.setFlags(id, { pick: 'reject', rating: 2 })
+    lib.setDeleted(id, '2025-10-22T00:00:00.000Z')
+    return id
+  }
+
+  it('hides the photo from the day it was in', () => {
+    const lib = openLibrary(root)
+    rejectAndDelete(lib)
+    expect(lib.listPhotos('2025-10-20')).toEqual([])
+    lib.close()
+  })
+
+  it('takes the photo out of the day counts', () => {
+    const lib = openLibrary(root)
+    lib.upsertPhoto(photo({ stem: 'KEPT' }))
+    rejectAndDelete(lib)
+
+    expect(lib.listDays()).toEqual([{ day: '2025-10-20', total: 1, picks: 0 }])
+    lib.close()
+  })
+
+  // A rescan reconciles listAllPhotos against the disk; a trashed photo is
+  // meant to be gone, so it must not come back marked missing.
+  it('keeps the photo out of listAllPhotos', () => {
+    const lib = openLibrary(root)
+    rejectAndDelete(lib)
+    expect(lib.listAllPhotos()).toEqual([])
+    lib.close()
+  })
+
+  it('leaves the flags alone, so restoring the file restores the cull', () => {
+    const lib = openLibrary(root)
+    const id = rejectAndDelete(lib)
+    expect(lib.getPhoto(id)?.flags).toMatchObject({ pick: 'reject', rating: 2 })
+    lib.close()
+  })
+
+  it('is undone by re-registering the photo, which is what a rescan does', () => {
+    const lib = openLibrary(root)
+    const id = rejectAndDelete(lib)
+
+    lib.upsertPhoto(photo())
+
+    expect(lib.getPhoto(id)?.deletedAt).toBe(null)
+    expect(lib.listPhotos('2025-10-20').map((p) => p.stem)).toEqual(['DSC_1234'])
+    lib.close()
+  })
+})

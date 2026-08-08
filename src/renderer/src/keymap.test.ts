@@ -103,6 +103,12 @@ describe('actionForKey', () => {
     })
   })
 
+  describe('external editor', () => {
+    it.each(['o', 'O'])('%s opens the photo in an editor', (key) => {
+      expect(actionForKey(key)).toEqual({ kind: 'openInEditor' })
+    })
+  })
+
   describe('keys that do nothing', () => {
     it.each(['a', 'Shift', 'ArrowUp', 'ArrowDown'])('%s is unmapped', (key) => {
       expect(actionForKey(key)).toBe(null)

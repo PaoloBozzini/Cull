@@ -43,7 +43,8 @@ function zoomLabel(zoom: 'fit' | number): string {
 }
 
 export function Loupe(): React.JSX.Element | null {
-  const { photos, focused, view, zoom, fitScale, setZoom, setFitScale, exitLoupe } = useLibrary()
+  const { photos, focused, view, zoom, fitScale, setZoom, setFitScale, exitLoupe, openMenu } =
+    useLibrary()
   const photo = photos[focused]
 
   const dragging = useRef<{ x: number; y: number } | null>(null)
@@ -161,6 +162,10 @@ export function Loupe(): React.JSX.Element | null {
       className="loupe"
       ref={frameRef}
       onDoubleClick={() => exitLoupe()}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        openMenu(event.clientX, event.clientY)
+      }}
       onPointerDown={(event) => {
         panned.current = false
         if (!actual) return

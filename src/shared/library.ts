@@ -33,6 +33,8 @@ export interface Photo {
   importedAt: string
   /** Set when a rescan could not find the JPG on disk. Null while present. */
   missingAt: string | null
+  /** Set when the photo was sent to the Trash. Hidden from every listing. */
+  deletedAt: string | null
 }
 
 /**
@@ -57,7 +59,22 @@ export interface Flags {
   updatedAt: string
 }
 
-export type PhotoWithFlags = Photo & { flags: Flags }
+export type PhotoWithFlags = Photo & { flags: Flags; tags: string[] }
+
+/** Longer than this is a caption, not a keyword. */
+export const MAX_TAG_LENGTH = 64
+
+/**
+ * A tag as it gets stored: trimmed, inner whitespace collapsed, commas dropped
+ * because the entry field uses them as the separator. Returns null for anything
+ * that is not a usable tag, so the caller has one thing to check.
+ */
+export function normalizeTag(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const tag = value.replace(/,/g, ' ').replace(/\s+/g, ' ').trim()
+  if (tag === '' || tag.length > MAX_TAG_LENGTH) return null
+  return tag
+}
 
 /** One row of the days tree. */
 export interface DaySummary {

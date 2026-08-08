@@ -29,9 +29,9 @@ describe('migrate', () => {
     expect(version()).toBe(LATEST_VERSION)
   })
 
-  it('creates the v1 schema', () => {
+  it('creates the schema', () => {
     migrate(db)
-    expect(tables()).toEqual(['flags', 'library', 'photos'])
+    expect(tables()).toEqual(['flags', 'library', 'photo_tags', 'photos'])
   })
 
   it('is idempotent — a second run applies nothing and changes nothing', () => {
@@ -83,6 +83,41 @@ describe('upgrading a v1 database', () => {
       missing_at: string | null
     }
     expect(row.missing_at).toBe(null)
+  })
+
+  it('adds deleted_at, defaulting to null for existing rows', () => {
+    migrateToV1()
+    db.prepare(
+      `INSERT INTO photos (day, stem, jpg_path, imported_at)
+       VALUES ('2025-10-20', 'A', '2025-10-20/JPG/A.JPG', 'then')`
+    ).run()
+
+    migrate(db)
+
+    const row = db.prepare('SELECT deleted_at FROM photos WHERE stem = ?').get('A') as {
+      deleted_at: string | null
+    }
+    expect(row.deleted_at).toBe(null)
+  })
+
+  /**
+   * The files of an existing library genuinely have no XMP in them, but
+   * backfilling is still right: the alternative is rewriting every photo in
+   * the library the first time it is opened after the upgrade.
+   */
+  it('backfills xmp_written_at, so an upgrade does not rewrite the whole library', () => {
+    migrateToV1()
+    db.prepare(
+      `INSERT INTO photos (day, stem, jpg_path, imported_at)
+       VALUES ('2025-10-20', 'A', '2025-10-20/JPG/A.JPG', 'then')`
+    ).run()
+
+    migrate(db)
+
+    const pending = db
+      .prepare('SELECT id FROM photos WHERE xmp_written_at IS NULL')
+      .all() as unknown[]
+    expect(pending).toEqual([])
   })
 
   it('keeps flags across the upgrade', () => {

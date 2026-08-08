@@ -9,10 +9,18 @@ import { useLibrary } from './store'
  * readable while deciding, not a line to skim past.
  */
 export function LibraryStatus(): React.JSX.Element | null {
-  const { error, rescanSummary, exportPlan, exportSummary, busy, runExport, dismissStatus } =
-    useLibrary()
+  const {
+    error,
+    rescanSummary,
+    rejectsSummary,
+    exportPlan,
+    exportSummary,
+    busy,
+    runExport,
+    dismissStatus
+  } = useLibrary()
 
-  if (!error && !rescanSummary && !exportPlan && !exportSummary) return null
+  if (!error && !rescanSummary && !rejectsSummary && !exportPlan && !exportSummary) return null
 
   return (
     <div className="status-strip">
@@ -24,6 +32,20 @@ export function LibraryStatus(): React.JSX.Element | null {
           {rescanSummary.daysScanned === 1 ? '' : 's'} · {rescanSummary.registered} recorded ·{' '}
           {rescanSummary.lowresCreated} new proxies · {rescanSummary.nowMissing} now missing ·{' '}
           {rescanSummary.restored} restored
+        </span>
+      )}
+
+      {rejectsSummary && (
+        <span className="path">
+          {rejectsSummary.photos} rejected photo{rejectsSummary.photos === 1 ? '' : 's'} removed ·{' '}
+          {rejectsSummary.trashed} file{rejectsSummary.trashed === 1 ? '' : 's'} in the Trash
+          {rejectsSummary.alreadyGone > 0 && ` · ${rejectsSummary.alreadyGone} already gone`}
+        </span>
+      )}
+
+      {rejectsSummary && rejectsSummary.failures.length > 0 && (
+        <span className="warn">
+          Could not trash: {rejectsSummary.failures.map((failure) => failure.fileName).join(', ')}
         </span>
       )}
 

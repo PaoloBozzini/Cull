@@ -649,6 +649,86 @@ figcaption {
   overflow: hidden;
 }
 
+/* --- open with menu --- */
+
+.menu {
+  position: fixed;
+  z-index: 12; /* above the loupe overlays it can be raised from */
+  display: flex;
+  flex-direction: column;
+  width: 13rem;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgb(24 24 24 / 98%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+
+.menu button {
+  overflow: hidden;
+  padding: 0.3125rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  white-space: nowrap;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+.menu button:hover:not(:disabled) {
+  background: #2f2f2f;
+}
+
+/* The flag rows: three actions abreast rather than three menu items deep. */
+.menu-row {
+  display: flex;
+  gap: 0.125rem;
+}
+
+.menu-row button {
+  flex: 1;
+  padding: 0.25rem;
+  text-align: center;
+}
+
+/* Stars and swatches are small enough to sit at their natural width. */
+.menu-row.stars button,
+.menu-row.swatches button {
+  flex: 0 0 auto;
+  min-width: 1.75rem;
+}
+
+.menu-row.stars button {
+  color: #d8c15a;
+}
+
+.menu-row button.on {
+  background: #333;
+}
+
+.menu-row .no-color {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* The apps, kept clear of the flags they have nothing to do with. */
+.menu-apps {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--line);
+}
+
+/* Adding an app is a different kind of thing from picking one. */
+.menu button.add {
+  margin-top: 0.25rem;
+  padding-top: 0.4375rem;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 4px 4px;
+  color: var(--muted);
+}
+
 /* --- import row --- */
 
 .import-row {
@@ -695,4 +775,65 @@ figcaption {
 
 .reason {
   color: #b98a3a;
+}
+
+/* --- tag bar --- */
+
+/*
+ * Sits over whatever is on screen, above the loupe and the overlays, because
+ * T works from the grid and the loupe alike and the bar has to be the thing
+ * being typed into either way.
+ */
+.tagbar {
+  position: fixed;
+  z-index: 30;
+  bottom: 4.5rem;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(34rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgb(12 12 12 / 96%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+.tagbar .chips,
+.tagbar .suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.tagbar .chip.tag {
+  border-color: transparent;
+  background: #2a3a4d;
+  color: #fff;
+}
+
+.tagbar .chip.tag span {
+  color: var(--muted);
+}
+
+.tagbar input {
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.tagbar input:focus {
+  outline: 1px solid var(--accent);
+}
+
+.tagbar .suggestions {
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
 }

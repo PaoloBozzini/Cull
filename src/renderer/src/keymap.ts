@@ -13,6 +13,8 @@ export type CullAction =
   | { kind: 'toggleExif' }
   | { kind: 'toggleHistogram' }
   | { kind: 'toggleHints' }
+  | { kind: 'openInEditor' }
+  | { kind: 'openTags' }
 
 /**
  * Photo Mechanic / Lightroom muscle memory:
@@ -29,6 +31,8 @@ export type CullAction =
  *   6-9             colour label, pressing the same one again clears it
  *   C               2-up compare
  *   Tab             swap which side of a compare the keys apply to
+ *   O               open in the last external editor used
+ *   T               tag the photo
  *   I               EXIF overlay
  *   H               histogram
  *   ?               keyboard hints
@@ -83,6 +87,14 @@ export function actionForKey(key: string): CullAction | null {
 
     case '?':
       return { kind: 'toggleHints' }
+
+    case 'o':
+    case 'O':
+      return { kind: 'openInEditor' }
+
+    case 't':
+    case 'T':
+      return { kind: 'openTags' }
 
     case 'i':
     case 'I':

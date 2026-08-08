@@ -2,9 +2,13 @@ import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import Database from 'better-sqlite3'
 import sharp from 'sharp'
+import { exiftool } from 'exiftool-vendored'
+import type { Editor } from '@shared/editors'
 import type { ExportSummary } from '@shared/export'
 import type { ImportPlan, ImportRequest, ImportSummary } from '@shared/import'
+import type { RejectsSummary } from '@shared/rejects'
 import { IpcChannel, type AppInfo, type FolderPurpose } from '@shared/ipc'
+import { addEditor, launch, readEditors } from './editors'
 import {
   endExifTool,
   executeImport,
@@ -13,6 +17,7 @@ import {
   type ProgressListener
 } from './import'
 import { openLibrary } from './library'
+import { createMetadataQueue } from './metadata'
 import { registerCullProtocol, registerCullScheme } from './protocol'
 import * as session from './session'
 
@@ -174,6 +179,78 @@ async function handleRunExport(
   return session.runExport(mode)
 }
 
+/**
+ * Trashing the rejects is the one action that takes files out of the library,
+ * so — like a move import and a move export — the confirmation is a native
+ * dialog raised here. A renderer cannot reach the files without passing it.
+ */
+async function handleDeleteRejects(window: BrowserWindow | null): Promise<RejectsSummary | null> {
+  const count = session.countRejects()
+  if (count === 0) return null
+
+  const options = {
+    type: 'warning' as const,
+    buttons: ['Cancel', 'Move to Trash'],
+    defaultId: 0,
+    cancelId: 0,
+    message: `Move ${count} rejected photo${count === 1 ? '' : 's'} to the Trash?`,
+    detail:
+      'Their JPGs and RAWs go to the system Trash, where they can be restored from. Their flags stay in the library.'
+  }
+
+  const { response } = window
+    ? await dialog.showMessageBox(window, options)
+    : await dialog.showMessageBox(options)
+  if (response !== 1) return null
+
+  return session.deleteRejects((path) => shell.trashItem(path))
+}
+
+function editorsStorePath(): string {
+  return join(app.getPath('userData'), 'editors.json')
+}
+
+/** macOS app bundles and Windows executables; anything goes on Linux. */
+const EDITOR_FILTERS: Record<string, Electron.FileFilter[]> = {
+  darwin: [{ name: 'Applications', extensions: ['app'] }],
+  win32: [{ name: 'Programs', extensions: ['exe'] }]
+}
+
+async function pickEditor(window: BrowserWindow | null): Promise<Editor[] | null> {
+  const options = {
+    title: 'Choose an app to open photos with',
+    properties: ['openFile' as const],
+    filters: EDITOR_FILTERS[process.platform] ?? [],
+    // Only macOS has one place apps reliably live.
+    ...(process.platform === 'darwin' ? { defaultPath: '/Applications' } : {})
+  }
+
+  const result = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options)
+
+  const chosen = result.canceled ? undefined : result.filePaths[0]
+  if (!chosen) return null
+
+  return addEditor(editorsStorePath(), chosen)
+}
+
+async function handleOpenWith(photoId: unknown, editorPath: unknown): Promise<void> {
+  const file = session.pathForEditing(photoId)
+
+  if (editorPath === null) {
+    const failure = await shell.openPath(file)
+    if (failure) throw new Error(failure)
+    return
+  }
+
+  // Only an app that went through the picker can be launched, so the renderer
+  // cannot name an arbitrary binary — the same rule the folder picker follows.
+  const editor = readEditors(editorsStorePath()).find((entry) => entry.path === editorPath)
+  if (!editor) throw new Error('App was not added through the picker')
+  await launch(editor.path, file)
+}
+
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1440,
@@ -214,6 +291,20 @@ void app.whenReady().then(() => {
 
   registerCullProtocol(session.libraryRoot)
 
+  // Tags, ratings and colour labels reach the files through here rather than
+  // on the keypress, so culling never waits on exiftool rewriting a JPG.
+  session.useMetadataQueue(
+    createMetadataQueue({
+      library: session.libraryHandle,
+      tool: exiftool,
+      onError: (failure) => {
+        for (const window of BrowserWindow.getAllWindows()) {
+          window.webContents.send(IpcChannel.MetadataError, failure)
+        }
+      }
+    })
+  )
+
   ipcMain.handle(IpcChannel.AppInfo, () => collectAppInfo())
   ipcMain.handle(IpcChannel.OpenLibrary, (_event, root: unknown) =>
     session.open(requireApprovedFolder(root))
@@ -226,12 +317,29 @@ void app.whenReady().then(() => {
   ipcMain.handle(IpcChannel.SetFlags, (_event, photoId: unknown, patch: unknown) =>
     session.setFlags(photoId, patch)
   )
+  ipcMain.handle(IpcChannel.AddTag, (_event, photoId: unknown, tag: unknown) =>
+    session.addTag(photoId, tag)
+  )
+  ipcMain.handle(IpcChannel.RemoveTag, (_event, photoId: unknown, tag: unknown) =>
+    session.removeTag(photoId, tag)
+  )
+  ipcMain.handle(IpcChannel.ListTags, () => session.listTags())
   ipcMain.handle(IpcChannel.RescanLibrary, () => session.rescan())
+  ipcMain.handle(IpcChannel.DeleteRejects, (event) =>
+    handleDeleteRejects(BrowserWindow.fromWebContents(event.sender))
+  )
   ipcMain.handle(IpcChannel.Histogram, (_event, photoId: unknown) => session.histogram(photoId))
   ipcMain.handle(IpcChannel.FullExif, (_event, photoId: unknown) => session.fullExif(photoId))
   ipcMain.handle(IpcChannel.PlanExport, () => session.planExport())
   ipcMain.handle(IpcChannel.RunExport, (event, mode: unknown) =>
     handleRunExport(BrowserWindow.fromWebContents(event.sender), mode)
+  )
+  ipcMain.handle(IpcChannel.ListEditors, () => readEditors(editorsStorePath()))
+  ipcMain.handle(IpcChannel.AddEditor, (event) =>
+    pickEditor(BrowserWindow.fromWebContents(event.sender))
+  )
+  ipcMain.handle(IpcChannel.OpenWith, (_event, photoId: unknown, editorPath: unknown) =>
+    handleOpenWith(photoId, editorPath)
   )
   ipcMain.handle(IpcChannel.PickFolder, (event, purpose: FolderPurpose) =>
     pickFolder(BrowserWindow.fromWebContents(event.sender), purpose)
@@ -256,8 +364,24 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-// exiftool runs as a long-lived child process; it outlives the app otherwise.
-app.on('will-quit', () => {
-  session.close()
-  void endExifTool()
+/**
+ * Quitting is held open until the pending metadata writes have landed —
+ * otherwise a tag typed a moment before Cmd-Q would be in the database but
+ * never in the file, which is exactly the divergence tags exist to avoid.
+ *
+ * exiftool runs as a long-lived child process; it outlives the app otherwise.
+ */
+let quitting = false
+
+app.on('will-quit', (event) => {
+  if (quitting) return
+
+  event.preventDefault()
+  quitting = true
+  void session
+    .close()
+    .catch(() => undefined)
+    .then(endExifTool)
+    .catch(() => undefined)
+    .finally(() => app.quit())
 })
